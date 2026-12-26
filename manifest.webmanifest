@@ -1,0 +1,25 @@
+{
+  "name": "FoldFlow - 폴드 움직이는 배경화면·아이콘팩",
+  "short_name": "FoldFlow",
+  "description": "Galaxy Z Fold 및 안드로이드 듀얼 스크린을 위한 힌지 블룸 움직이는 라이브 배경화면 & 굿락 Theme Park 호환 오리지널 아이콘팩",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#060812",
+  "theme_color": "#0B1120",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

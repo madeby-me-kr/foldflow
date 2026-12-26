@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#050814"/>
+      <stop offset="50%" stop-color="#0C142B"/>
+      <stop offset="100%" stop-color="#140A29"/>
+    </linearGradient>
+    <radialGradient id="coreGlow" cx="50%" cy="50%" r="48%">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.72"/>
+      <stop offset="48%" stop-color="#A855F7" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#050814" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="leftPanel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0D172B"/>
+      <stop offset="100%" stop-color="#091122"/>
+    </linearGradient>
+    <linearGradient id="rightPanel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#131033"/>
+      <stop offset="100%" stop-color="#0A1226"/>
+    </linearGradient>
+    <linearGradient id="goldCyan" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="50%" stop-color="#22D3EE"/>
+      <stop offset="100%" stop-color="#C084FC"/>
+    </linearGradient>
+    <linearGradient id="hingeBeam" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.15"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0.2"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <rect width="512" height="512" fill="url(#coreGlow)"/>
+  <!-- Left Fold Wing (X-Ray PCB side) -->
+  <path d="M84 116 L242 78 L242 434 L84 396 Q66 391 66 372 L66 140 Q66 121 84 116 Z" fill="url(#leftPanel)" stroke="#22D3EE" stroke-width="7"/>
+  <!-- Right Fold Wing (Najeon / Prism Aurora side) -->
+  <path d="M428 116 L270 78 L270 434 L428 396 Q446 391 446 372 L446 140 Q446 121 428 116 Z" fill="url(#rightPanel)" stroke="#C084FC" stroke-width="7"/>
+  <!-- Left Gold PCB Circuit Traces -->
+  <path d="M236 168 L174 168 L148 144 L106 144" fill="none" stroke="#F59E0B" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M236 256 L112 256" fill="none" stroke="#22D3EE" stroke-width="9" stroke-linecap="round"/>
+  <path d="M236 344 L174 344 L148 368 L106 368" fill="none" stroke="#F59E0B" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="106" cy="144" r="9" fill="#FDE047"/>
+  <circle cx="112" cy="256" r="10" fill="#67E8F9"/>
+  <circle cx="106" cy="368" r="9" fill="#FDE047"/>
+  <!-- Right Iridescent Pearl / Aurora Waves -->
+  <path d="M276 218 Q340 162 414 196" fill="none" stroke="#2DD4BF" stroke-width="11" stroke-linecap="round"/>
+  <path d="M276 266 Q348 214 418 258" fill="none" stroke="#C084FC" stroke-width="12" stroke-linecap="round"/>
+  <path d="M276 314 Q344 270 412 318" fill="none" stroke="#F472B6" stroke-width="10" stroke-linecap="round"/>
+  <!-- Central Hinge Prism Beam & Core Diamond -->
+  <rect x="248" y="56" width="16" height="400" rx="8" fill="url(#hingeBeam)"/>
+  <polygon points="256,204 304,256 256,308 208,256" fill="#070B18" stroke="url(#goldCyan)" stroke-width="9"/>
+  <polygon points="256,226 284,256 256,286 228,256" fill="#22D3EE"/>
+  <circle cx="256" cy="256" r="10" fill="#FFFFFF"/>
+</svg>
