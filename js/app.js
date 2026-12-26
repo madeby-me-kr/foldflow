@@ -1,976 +1,894 @@
 /**
- * FoldFlow v2.0 메인 UI 컨트롤러
- * - 바이럴 시그니처 16종 라이브 배경화면 + 인터랙티브 폴드 힌지(0~180°) + 터치 파문
- * - 내 사진 듀얼 힌지 스튜디오 (100% 온디바이스 로컬 크롭 + 4종 오버레이 프레임 + HD PNG 저장)
- * - 6팩×36개(216종) 굿락 호환 오리지널 아이콘팩 + AdMob 배너/보상형 잠금 해제
+ * FoldFlow v3.0 — 3D 디오라마 투트랙 스튜디오 메인 앱 컨트롤러
  */
 (function () {
   'use strict';
 
-  var STORAGE_KEY = 'foldflow_state_v2';
-  var BLOOM_DURATION_MS = 900;
+  var STORAGE_KEY = 'foldflow_v3_studio_state';
+  var catalog = window.FoldFlowCatalog;
+  var renderer = window.FoldFlowRenderer;
+  var iconStudio = window.FoldFlowIcons;
+  var photoStudio = window.FoldFlowPhotoStudio;
+  var admob = window.FoldFlowAdMob;
 
-  var Themes = window.FoldFlowThemes;
-  var Studio = window.FoldFlowPhotoStudio;
-  var Icons = window.FoldFlowIcons;
-  var Bridge = window.FoldFlowBridge;
-  var AdMob = window.FoldFlowAdMob;
-
-  var defaultState = {
-    activeTab: 'wallpapers',
-    themeId: 'xray_teardown',
+  var state = {
+    activeTab: 'diorama',
+    trackFilter: 'all',
+    editionId: 'cozy_matcha_day',
+    formFactor: 'unfold',
+    foldDeg: 180,
+    targetFoldDeg: 180,
+    bloomStartMs: 0,
+    showPropPins: false,
+    selectedPropId: 'matcha_lp',
     speed: 'normal',
-    accentIndex: 0,
     fpsCap: 60,
-    hingeAngle: 180,
-    packId: 'neon-glass',
-    studioMode: 'unfold',
-    studioFrameId: 'hinge_neon',
-    studioSampleId: 'neon_seoul',
-    studioZoom: 100,
-    studioPanX: 0,
-    unlockedThemes: [],
-    unlockedPacks: []
+    manualThemeMode: null,
+    selectedPackId: 'soft_clay',
+    photoFrameId: 'editorial_cream',
+    photoCoverSource: null,
+    photoUnfoldSource: null,
+    unlockedIds: {},
+    parallaxX: 0,
+    parallaxY: 0,
+    ripples: []
   };
 
-  var state = loadState();
-  var bloomStartMs = performance.now();
-  var lastFrameMs = 0;
-  var animStartMs = performance.now();
-  var lastFoldBucket = state.hingeAngle < 90 ? 'cover' : 'unfold';
+  var pendingUnlock = null;
   var toastTimer = null;
-  var isExportingBatch = false;
-  var touchRipples = [];
+  var animTimeSec = 0;
+  var lastFrameMs = 0;
 
-  // Studio in-memory images (100% on-device, never uploaded)
-  var studioCoverImage = null;
-  var studioUnfoldImage = null;
-
-  // DOM refs
-  var envBadge = document.getElementById('envBadge');
-  var navTabs = Array.prototype.slice.call(document.querySelectorAll('.nav-tab'));
-  var tabPanels = {
-    wallpapers: document.getElementById('tab-wallpapers'),
-    studio: document.getElementById('tab-studio'),
-    icons: document.getElementById('tab-icons'),
-    guide: document.getElementById('tab-guide')
-  };
-
-  var foldDeviceFrame = document.getElementById('foldDeviceFrame');
-  var wallpaperCanvas = document.getElementById('wallpaperCanvas');
-  var wallpaperCtx = wallpaperCanvas.getContext('2d');
-  var previewClock = document.getElementById('previewClock');
-  var previewDate = document.getElementById('previewDate');
-  var hingeStatusPill = document.getElementById('hingeStatusPill');
-  var btnModeCover = document.getElementById('btnModeCover');
-  var btnModeUnfold = document.getElementById('btnModeUnfold');
-  var btnReplayBloom = document.getElementById('btnReplayBloom');
-  var hingeSlider = document.getElementById('hingeSlider');
-  var hingeAngleText = document.getElementById('hingeAngleText');
-
-  var selectedThemeTitle = document.getElementById('selectedThemeTitle');
-  var selectedThemeDesc = document.getElementById('selectedThemeDesc');
-  var selectedThemeBadge = document.getElementById('selectedThemeBadge');
-  var speedGroup = document.getElementById('speedGroup');
-  var accentGroup = document.getElementById('accentGroup');
-  var fpsGroup = document.getElementById('fpsGroup');
-  var btnApplyWallpaper = document.getElementById('btnApplyWallpaper');
-  var btnExportCover = document.getElementById('btnExportCover');
-  var btnExportUnfold = document.getElementById('btnExportUnfold');
-  var themeUnlockCount = document.getElementById('themeUnlockCount');
-  var themeGrid = document.getElementById('themeGrid');
-
-  // My Photo Dual Studio DOM refs
-  var btnStudioCover = document.getElementById('btnStudioCover');
-  var btnStudioUnfold = document.getElementById('btnStudioUnfold');
-  var studioDeviceFrame = document.getElementById('studioDeviceFrame');
-  var studioCanvas = document.getElementById('studioCanvas');
-  var studioStatusPill = document.getElementById('studioStatusPill');
-  var studioZoom = document.getElementById('studioZoom');
-  var studioZoomVal = document.getElementById('studioZoomVal');
-  var studioPanX = document.getElementById('studioPanX');
-  var studioPanVal = document.getElementById('studioPanVal');
-  var btnStudioExportCover = document.getElementById('btnStudioExportCover');
-  var btnStudioExportUnfold = document.getElementById('btnStudioExportUnfold');
-  var inputPhotoDual = document.getElementById('inputPhotoDual');
-  var inputPhotoCover = document.getElementById('inputPhotoCover');
-  var inputPhotoUnfold = document.getElementById('inputPhotoUnfold');
-  var studioSampleGroup = document.getElementById('studioSampleGroup');
-  var studioFrameGrid = document.getElementById('studioFrameGrid');
-
-  // Icon Packs DOM refs
-  var packSelectorGrid = document.getElementById('packSelectorGrid');
-  var selectedPackTitle = document.getElementById('selectedPackTitle');
-  var selectedPackDesc = document.getElementById('selectedPackDesc');
-  var selectedPackBadge = document.getElementById('selectedPackBadge');
-  var btnExportPack = document.getElementById('btnExportPack');
-  var btnOpenThemePark = document.getElementById('btnOpenThemePark');
-  var btnOpenGuideModal = document.getElementById('btnOpenGuideModal');
-  var exportProgress = document.getElementById('exportProgress');
-  var iconGrid = document.getElementById('iconGrid');
-
-  var btnGuideOpenTP = document.getElementById('btnGuideOpenTP');
-  var btnResetUnlocks = document.getElementById('btnResetUnlocks');
-
-  var appModal = document.getElementById('appModal');
-  var modalTitle = document.getElementById('modalTitle');
-  var modalBody = document.getElementById('modalBody');
-  var modalPrimaryBtn = document.getElementById('modalPrimaryBtn');
-  var modalSecondaryBtn = document.getElementById('modalSecondaryBtn');
-  var toastEl = document.getElementById('toast');
-
-  function loadState() {
+  function loadPersistedState() {
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return Object.assign({}, defaultState);
+      if (!raw) return;
       var parsed = JSON.parse(raw);
-      return Object.assign({}, defaultState, parsed, {
-        unlockedThemes: Array.isArray(parsed.unlockedThemes) ? parsed.unlockedThemes : [],
-        unlockedPacks: Array.isArray(parsed.unlockedPacks) ? parsed.unlockedPacks : []
-      });
-    } catch (_e) {
-      return Object.assign({}, defaultState);
-    }
-  }
-
-  function saveState() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (parsed.editionId && catalog.getEditionById(parsed.editionId)) {
+        state.editionId = parsed.editionId;
+      }
+      if (parsed.speed) state.speed = parsed.speed;
+      if (parsed.fpsCap === 30 || parsed.fpsCap === 60) state.fpsCap = parsed.fpsCap;
+      if (parsed.selectedPackId) state.selectedPackId = parsed.selectedPackId;
+      if (parsed.photoFrameId) state.photoFrameId = parsed.photoFrameId;
+      if (parsed.unlockedIds && typeof parsed.unlockedIds === 'object') {
+        state.unlockedIds = parsed.unlockedIds;
+      }
     } catch (_e) {}
   }
 
-  function isThemeUnlocked(theme) {
-    if (!theme || theme.tier === 'free') return true;
-    return state.unlockedThemes.indexOf(theme.id) >= 0;
+  function savePersistedState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        editionId: state.editionId,
+        speed: state.speed,
+        fpsCap: state.fpsCap,
+        selectedPackId: state.selectedPackId,
+        photoFrameId: state.photoFrameId,
+        unlockedIds: state.unlockedIds
+      }));
+    } catch (_e) {}
   }
 
-  function isPackUnlocked(pack) {
-    if (!pack || pack.tier === 'free') return true;
-    return state.unlockedPacks.indexOf(pack.id) >= 0;
+  function isUnlocked(id, isPro) {
+    return !isPro || Boolean(state.unlockedIds[id]);
   }
 
   function showToast(msg) {
-    if (!toastEl) return;
-    toastEl.textContent = msg;
-    toastEl.classList.add('is-visible');
-    clearTimeout(toastTimer);
+    var el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('is-visible');
+    if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(function () {
-      toastEl.classList.remove('is-visible');
+      el.classList.remove('is-visible');
     }, 2600);
   }
 
-  function openModal(opts) {
-    modalTitle.textContent = opts.title || '안내';
-    modalBody.innerHTML = opts.html || '';
-    modalPrimaryBtn.textContent = opts.primaryText || '확인';
-    modalPrimaryBtn.onclick = function () {
-      closeModal();
-      if (typeof opts.onPrimary === 'function') opts.onPrimary();
-    };
-    if (opts.secondaryText) {
-      modalSecondaryBtn.style.display = 'inline-block';
-      modalSecondaryBtn.textContent = opts.secondaryText;
-      modalSecondaryBtn.onclick = function () {
-        closeModal();
-        if (typeof opts.onSecondary === 'function') opts.onSecondary();
-      };
-    } else {
-      modalSecondaryBtn.style.display = 'none';
-      modalSecondaryBtn.onclick = null;
+  function getNativeFoldFlowPlugin() {
+    var cap = window.Capacitor;
+    if (!cap || !cap.Plugins || !cap.Plugins.FoldFlow) return null;
+    var isNative = typeof cap.isNativePlatform === 'function' ? cap.isNativePlatform() : Boolean(cap.isNative);
+    return isNative ? cap.Plugins.FoldFlow : null;
+  }
+
+  function triggerWebDownload(dataUrl, fileName) {
+    var a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+
+  async function savePng(dataUrl, fileName, subfolder) {
+    var plugin = getNativeFoldFlowPlugin();
+    if (plugin && typeof plugin.saveImageToGallery === 'function') {
+      try {
+        var res = await plugin.saveImageToGallery({
+          base64: dataUrl,
+          fileName: fileName,
+          subfolder: subfolder || 'Diorama'
+        });
+        if (res && res.ok) {
+          showToast('갤러리 저장 완료: Pictures/FoldFlow/' + (subfolder || 'Diorama'));
+          return true;
+        }
+      } catch (err) {
+        showToast('저장 오류: ' + (err && err.message ? err.message : '권한 확인 필요'));
+        return false;
+      }
     }
-    appModal.classList.add('is-open');
+    triggerWebDownload(dataUrl, fileName);
+    showToast('PNG 저장 완료: ' + fileName);
+    return true;
   }
 
-  function closeModal() {
-    appModal.classList.remove('is-open');
+  function applyAdaptiveTheme(edition) {
+    var mode = state.manualThemeMode || edition.uiMode || 'light';
+    document.body.setAttribute('data-studio-theme', mode);
+    var btn = document.getElementById('themeModeBtn');
+    if (btn) btn.textContent = mode === 'dark' ? '다크' : '라이트';
+    var frame = document.getElementById('deviceFrame');
+    if (frame) {
+      var moodUi = edition.moodCode === 2 ? 'dark' : edition.uiMode;
+      frame.setAttribute('data-mood-ui', moodUi);
+    }
+    var metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', mode === 'dark' ? '#0B0C0F' : '#F6F1E8');
   }
 
-  appModal.addEventListener('click', function (e) {
-    if (e.target === appModal) closeModal();
-  });
+  function getCurrentEdition() {
+    return catalog.getEditionById(state.editionId);
+  }
 
-  function triggerBloom() {
-    bloomStartMs = performance.now();
+  function getCurrentRoom() {
+    var ed = getCurrentEdition();
+    return catalog.getRoomById(ed.roomId);
+  }
+
+  function openUnlockModal(title, desc, onConfirm) {
+    pendingUnlock = onConfirm;
+    var modal = document.getElementById('unlockModal');
+    document.getElementById('unlockModalTitle').textContent = title;
+    document.getElementById('unlockModalDesc').textContent = desc;
+    var confirmBtn = document.getElementById('unlockConfirmBtn');
+    confirmBtn.textContent = (admob && admob.isNativeAvailable()) ? '광고 보고 영구 해제' : '무료 체험 잠금 해제';
+    modal.classList.add('is-open');
+  }
+
+  function closeUnlockModal() {
+    pendingUnlock = null;
+    var modal = document.getElementById('unlockModal');
+    if (modal) modal.classList.remove('is-open');
+  }
+
+  async function executeRewardedUnlock(itemId, itemLabel, onDone) {
+    var res = admob ? await admob.showRewardedUnlockAd() : { ok: true, rewarded: true, webDemo: true };
+    if (res && res.rewarded) {
+      state.unlockedIds[itemId] = true;
+      savePersistedState();
+      showToast(itemLabel + ' 영구 잠금 해제 완료!');
+      if (typeof onDone === 'function') onDone();
+    } else {
+      showToast('광고 시청이 완료되지 않아 잠금 해제가 취소되었습니다.');
+    }
   }
 
   function switchTab(tabId) {
-    if (!tabPanels[tabId]) tabId = 'wallpapers';
     state.activeTab = tabId;
-    navTabs.forEach(function (btn) {
+    document.querySelectorAll('.nav-tab').forEach(function (btn) {
       var active = btn.getAttribute('data-tab') === tabId;
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-selected', active ? 'true' : 'false');
     });
-    Object.keys(tabPanels).forEach(function (k) {
-      tabPanels[k].classList.toggle('is-active', k === tabId);
+    document.querySelectorAll('.tab-panel').forEach(function (panel) {
+      panel.classList.toggle('is-active', panel.id === 'tab-' + tabId);
     });
-    if (tabId === 'studio') {
-      renderStudioCanvas();
-    }
-    saveState();
+    if (tabId === 'icons') renderIconsGrid();
+    if (tabId === 'props') renderPropStudio();
+    if (tabId === 'photo') renderPhotoPreviews();
   }
 
-  function updateDeviceFrameGeometry() {
-    var angle = Number(state.hingeAngle);
-    var unfold = angle / 180;
-    var w = Math.round(126 + unfold * 168);
-    var h = Math.round(270 - unfold * 22);
-    foldDeviceFrame.style.width = w + 'px';
-    foldDeviceFrame.style.height = h + 'px';
-
-    var targetCanvasW = w * 2;
-    var targetCanvasH = h * 2;
-    if (wallpaperCanvas.width !== targetCanvasW || wallpaperCanvas.height !== targetCanvasH) {
-      wallpaperCanvas.width = targetCanvasW;
-      wallpaperCanvas.height = targetCanvasH;
-    }
-
-    hingeSlider.value = String(angle);
-    var label = angle <= 18
-      ? angle + '° (접힘 커버)'
-      : (angle >= 162 ? angle + '° (완전 펼침)' : angle + '° (플렉스 전환)');
-    hingeAngleText.textContent = label;
-
-    var pillText = angle < 65
-      ? '커버 9:21 · ' + angle + '°'
-      : (angle > 140 ? '메인 펼침 6:5 · ' + angle + '°' : '힌지 블룸 · ' + angle + '°');
-    hingeStatusPill.textContent = pillText;
-
-    btnModeCover.classList.toggle('is-active', angle < 90);
-    btnModeUnfold.classList.toggle('is-active', angle >= 90);
-
-    var bucket = angle < 90 ? 'cover' : 'unfold';
-    if (bucket !== lastFoldBucket) {
-      lastFoldBucket = bucket;
-      triggerBloom();
-    }
+  function selectRoom(roomId) {
+    var editions = catalog.getEditionsForRoom(roomId);
+    if (!editions.length) return;
+    // 해당 방의 오리지널 무료 에디션(code 0)으로 자연스럽게 전환
+    state.editionId = editions[0].id;
+    var room = catalog.getRoomById(roomId);
+    state.selectedPropId = room.props[0].id;
+    state.bloomStartMs = performance.now();
+    savePersistedState();
+    updateDioramaUI();
   }
 
-  function updateClockText() {
-    var now = new Date();
-    var hh = String(now.getHours()).padStart(2, '0');
-    var mm = String(now.getMinutes()).padStart(2, '0');
-    previewClock.textContent = hh + ':' + mm;
-    previewDate.textContent = 'FoldFlow Live · ' + state.fpsCap + 'fps';
-  }
-
-  function renderSelectedThemeControls() {
-    var theme = Themes.getThemeById(state.themeId);
-    var unlocked = isThemeUnlocked(theme);
-
-    selectedThemeTitle.textContent = theme.name;
-    selectedThemeDesc.textContent = theme.desc;
-
-    selectedThemeBadge.className = 'tier-tag ' + (
-      theme.tier === 'free' ? 'is-free' : (unlocked ? 'is-unlocked' : 'is-pro-locked')
-    );
-    selectedThemeBadge.textContent = theme.tier === 'free'
-      ? '무료 즉시 적용'
-      : (unlocked ? 'PRO 해제 완료' : 'PRO · 광고 1편 영구 해제');
-
-    Array.prototype.forEach.call(speedGroup.querySelectorAll('.chip-btn'), function (btn) {
-      btn.classList.toggle('is-active', btn.getAttribute('data-speed') === state.speed);
-    });
-
-    Array.prototype.forEach.call(fpsGroup.querySelectorAll('.chip-btn'), function (btn) {
-      btn.classList.toggle('is-active', Number(btn.getAttribute('data-fps')) === Number(state.fpsCap));
-    });
-
-    accentGroup.innerHTML = '';
-    theme.accents.forEach(function (acc, idx) {
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'swatch-btn' + (idx === state.accentIndex ? ' is-active' : '');
-      btn.innerHTML =
-        '<span class="swatch-dot" style="background:linear-gradient(135deg,' + acc.colors[1] + ',' + acc.colors[2] + ');"></span>' +
-        '<span>' + acc.name + '</span>';
-      btn.addEventListener('click', function () {
-        state.accentIndex = idx;
-        saveState();
-        renderSelectedThemeControls();
-        triggerBloom();
-      });
-      accentGroup.appendChild(btn);
-    });
-
-    if (unlocked) {
-      btnApplyWallpaper.classList.remove('is-reward');
-      btnApplyWallpaper.textContent = Bridge.isNative()
-        ? '라이브 배경화면 바로 적용'
-        : '라이브 배경화면 적용 (Android 안내)';
-    } else {
-      btnApplyWallpaper.classList.add('is-reward');
-      btnApplyWallpaper.textContent = Bridge.isNative()
-        ? '🎬 보상형 광고 1편 보고 영구 잠금 해제'
-        : '✨ 웹 체험 영구 잠금 해제 (무료 미리보기)';
-    }
-
-    var freeCount = Themes.THEMES.filter(function (t) { return t.tier === 'free'; }).length;
-    var unlockedCount = freeCount + state.unlockedThemes.length;
-    themeUnlockCount.textContent = '사용 가능 ' + unlockedCount + ' / ' + Themes.THEMES.length + '종';
-  }
-
-  function getBadgeInfo(theme, unlocked) {
-    if (theme.tier === 'free') {
-      if (theme.featured) return { cls: 'viral', label: theme.badge || 'VIRAL' };
-      return { cls: 'free', label: '무료' };
-    }
-    return unlocked ? { cls: 'unlocked', label: '해제됨' } : { cls: 'pro', label: 'PRO' };
-  }
-
-  function renderThemeGallery() {
-    themeGrid.innerHTML = '';
-    Themes.THEMES.forEach(function (theme, idx) {
-      var unlocked = isThemeUnlocked(theme);
-      var card = document.createElement('button');
-      card.type = 'button';
-      card.className = 'theme-card' + (theme.id === state.themeId ? ' is-selected' : '');
-      card.setAttribute('data-theme-id', theme.id);
-
-      var b = getBadgeInfo(theme, unlocked);
-      card.innerHTML =
-        '<div class="theme-thumb-wrap">' +
-          '<canvas class="theme-thumb-canvas" width="240" height="165"></canvas>' +
-          '<span class="theme-card-badge ' + b.cls + '">' + b.label + '</span>' +
-        '</div>' +
-        '<div class="theme-card-name">' + theme.name + '</div>' +
-        '<div class="theme-card-meta">' + theme.enName + '</div>';
-
-      var thumbCanvas = card.querySelector('.theme-thumb-canvas');
-      var thumbCtx = thumbCanvas.getContext('2d');
-      Themes.renderWallpaperFrame(thumbCtx, 240, 165, {
-        themeId: theme.id,
-        accentIndex: 0,
-        speed: 'normal',
-        timeSec: 1.8 + idx * 0.45,
-        hingeAngle: 180,
-        bloomProgress: 1,
-        showHingeCue: false
-      });
-
-      card.addEventListener('click', function () {
-        state.themeId = theme.id;
-        state.accentIndex = 0;
-        saveState();
-        triggerBloom();
-        renderSelectedThemeControls();
-        renderThemeGallerySelection();
-      });
-
-      themeGrid.appendChild(card);
-    });
-  }
-
-  function renderThemeGallerySelection() {
-    Array.prototype.forEach.call(themeGrid.querySelectorAll('.theme-card'), function (el) {
-      var id = el.getAttribute('data-theme-id');
-      var theme = Themes.getThemeById(id);
-      var unlocked = isThemeUnlocked(theme);
-      el.classList.toggle('is-selected', id === state.themeId);
-      var badge = el.querySelector('.theme-card-badge');
-      if (badge) {
-        var b = getBadgeInfo(theme, unlocked);
-        badge.className = 'theme-card-badge ' + b.cls;
-        badge.textContent = b.label;
-      }
-    });
-  }
-
-  async function handleUnlockTheme(theme) {
-    if (isThemeUnlocked(theme)) return true;
-    var res = await AdMob.showRewardedUnlockAd();
-    if (res && res.rewarded) {
-      if (state.unlockedThemes.indexOf(theme.id) < 0) {
-        state.unlockedThemes.push(theme.id);
-        saveState();
-      }
-      renderSelectedThemeControls();
-      renderThemeGallerySelection();
-      triggerBloom();
-      showToast(
-        res.webDemo
-          ? '[' + theme.name + '] 웹 체험 잠금 해제 완료! (앱에서는 보상형 광고 1편으로 영구 해제)'
-          : '[' + theme.name + '] 영구 잠금 해제가 완료되었습니다!'
+  function selectEdition(editionId) {
+    var ed = catalog.getEditionById(editionId);
+    if (!isUnlocked(ed.id, ed.pro)) {
+      openUnlockModal(
+        ed.displayName + ' 잠금 해제',
+        '보상형 광고 1편을 시청하면 [' + ed.displayName + '] 3D 조명 에디션을 이 기기에서 영구적으로 적용·저장할 수 있습니다.',
+        function () {
+          executeRewardedUnlock(ed.id, ed.displayName, function () {
+            state.editionId = ed.id;
+            state.bloomStartMs = performance.now();
+            savePersistedState();
+            updateDioramaUI();
+          });
+        }
       );
-      return true;
-    }
-    showToast('보상형 광고를 끝까지 시청해야 잠금이 해제됩니다.');
-    return false;
-  }
-
-  async function handleUnlockPack(pack) {
-    if (isPackUnlocked(pack)) return true;
-    var res = await AdMob.showRewardedUnlockAd();
-    if (res && res.rewarded) {
-      if (state.unlockedPacks.indexOf(pack.id) < 0) {
-        state.unlockedPacks.push(pack.id);
-        saveState();
-      }
-      renderPackSelector();
-      renderSelectedPackInfo();
-      showToast(
-        res.webDemo
-          ? '[' + pack.name + '] 아이콘팩 웹 체험 잠금 해제 완료!'
-          : '[' + pack.name + '] 아이콘팩 영구 잠금 해제 완료!'
-      );
-      return true;
-    }
-    showToast('보상형 광고를 끝까지 시청해야 잠금이 해제됩니다.');
-    return false;
-  }
-
-  async function handleApplyLiveWallpaper() {
-    var theme = Themes.getThemeById(state.themeId);
-    if (!isThemeUnlocked(theme)) {
-      await handleUnlockTheme(theme);
       return;
     }
+    state.editionId = ed.id;
+    state.bloomStartMs = performance.now();
+    savePersistedState();
+    updateDioramaUI();
+  }
 
-    var res = await Bridge.applyLiveWallpaper({
-      themeId: state.themeId,
-      speed: state.speed,
-      accentIndex: state.accentIndex,
-      fpsCap: state.fpsCap
+  function renderRoomsGrid() {
+    var container = document.getElementById('roomsGrid');
+    if (!container) return;
+    var currentRoom = getCurrentRoom();
+    var rooms = catalog.ROOMS.filter(function (r) {
+      return state.trackFilter === 'all' || r.track === state.trackFilter;
     });
-
-    if (res && res.ok) {
-      showToast('안드로이드 라이브 배경화면 적용 화면을 열었습니다!');
-    } else {
-      openModal({
-        title: '안드로이드 라이브 배경화면 안내',
-        html:
-          '<p>현재 <strong>웹 시뮬레이터(PWA)</strong>에서 미리보기 중입니다.</p>' +
-          '<p>Google Play의 <strong>FoldFlow Android 앱</strong>에서는 지금 선택한 <b>' + theme.name + '</b> 테마가 <code>FoldLiveWallpaperService</code>로 홈·잠금 화면에 실시간 적용되며, 펼칠 때 0.9초 Unfold Bloom과 터치 파문이 자동 실행됩니다.</p>' +
-          '<p>지금 바로 정적 고해상도 PNG로 저장해 배경으로 사용하실 수도 있습니다.</p>',
-        primaryText: '펼침 HD PNG 바로 저장',
-        secondaryText: '닫기',
-        onPrimary: function () {
-          handleExportStaticWallpaper('unfold');
-        }
+    container.innerHTML = '';
+    rooms.forEach(function (room) {
+      var card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'room-card' + (room.id === currentRoom.id ? ' is-selected' : '');
+      card.setAttribute('data-room-id', room.id);
+      card.innerHTML =
+        '<div class="room-thumb-wrap">' +
+          '<img class="room-thumb" src="' + room.thumb + '" alt="' + room.title + '" loading="lazy" />' +
+          '<span class="room-track-tag">' + room.trackLabel + '</span>' +
+        '</div>' +
+        '<div class="room-card-body">' +
+          '<h3 class="room-card-title">' + room.title + '</h3>' +
+          '<p class="room-card-meta">3가지 시간대 조명 · 소품 핀 4곳</p>' +
+        '</div>';
+      card.addEventListener('click', function () {
+        selectRoom(room.id);
       });
-    }
-  }
-
-  async function handleExportStaticWallpaper(mode) {
-    var theme = Themes.getThemeById(state.themeId);
-    if (!isThemeUnlocked(theme)) {
-      var ok = await handleUnlockTheme(theme);
-      if (!ok) return;
-    }
-
-    var elapsed = (performance.now() - animStartMs) / 1000;
-    var exported = Themes.exportStaticWallpaperDataUrl({
-      themeId: state.themeId,
-      accentIndex: state.accentIndex,
-      speed: state.speed,
-      timeSec: elapsed,
-      mode: mode
+      container.appendChild(card);
     });
+  }
 
-    var res = await Bridge.saveImage(exported.dataUrl, exported.fileName, 'Wallpapers');
-    if (res && res.ok) {
-      var sizeLabel = mode === 'cover' ? '1080×2520 커버' : '2176×1812 펼침';
-      showToast(sizeLabel + ' HD 배경화면 PNG 저장 완료!');
+  function renderMoodPills() {
+    var row = document.getElementById('moodPillsRow');
+    if (!row) return;
+    var ed = getCurrentEdition();
+    var moods = catalog.getEditionsForRoom(ed.roomId);
+    row.innerHTML = '';
+    moods.forEach(function (m) {
+      var unlocked = isUnlocked(m.id, m.pro);
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mood-pill' + (m.id === ed.id ? ' is-active' : '');
+      btn.setAttribute('data-edition-id', m.id);
+      btn.innerHTML =
+        '<span class="mood-pill-left">' +
+          '<span class="mood-dot" style="background:' + m.swatch + '"></span>' +
+          '<span class="mood-pill-name">' + m.moodShort + '</span>' +
+        '</span>' +
+        '<span class="badge ' + (unlocked ? 'badge-free' : 'badge-pro') + '">' + (unlocked ? (m.pro ? '해제됨' : '무료') : 'PRO') + '</span>';
+      btn.addEventListener('click', function () {
+        selectEdition(m.id);
+      });
+      row.appendChild(btn);
+    });
+  }
+
+  function renderPropPinsOverlay() {
+    var layer = document.getElementById('propPinsLayer');
+    var canvas = document.getElementById('dioramaCanvas');
+    if (!layer || !canvas) return;
+    layer.hidden = !state.showPropPins;
+    if (!state.showPropPins) return;
+
+    var room = getCurrentRoom();
+    var cw = canvas.clientWidth || 400;
+    var ch = canvas.clientHeight || 360;
+
+    layer.innerHTML = '';
+    room.props.forEach(function (prop) {
+      var pt = renderer.mapNormalizedPropToCanvas(prop.x, prop.y, cw, ch, state.foldDeg, state.parallaxX, state.parallaxY);
+      var pin = document.createElement('button');
+      pin.type = 'button';
+      pin.className = 'prop-pin' + (prop.id === state.selectedPropId ? ' is-selected' : '');
+      pin.style.left = Math.max(14, Math.min(86, (pt.x / cw) * 100)).toFixed(1) + '%';
+      pin.style.top = Math.max(14, Math.min(88, (pt.y / ch) * 100)).toFixed(1) + '%';
+      pin.textContent = prop.label;
+      pin.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        state.selectedPropId = prop.id;
+        renderPropPinsOverlay();
+        showToast(prop.label + ' → 추천: ' + prop.appSuggestion);
+      });
+      layer.appendChild(pin);
+    });
+  }
+
+  function renderPropStudio() {
+    var room = getCurrentRoom();
+    var summary = document.getElementById('propRoomSummary');
+    if (summary) {
+      summary.textContent = '현재 선택 방: ' + room.title + ' · 원하는 소품 위에 투명 아이콘을 얹어 1분 홈업 폰꾸를 완성하세요.';
+    }
+    var grid = document.getElementById('propCardsGrid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    room.props.forEach(function (prop) {
+      var card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'prop-card' + (prop.id === state.selectedPropId ? ' is-selected' : '');
+      card.innerHTML =
+        '<h3 class="prop-card-title">' + prop.label + '</h3>' +
+        '<p class="prop-card-app">' + prop.appSuggestion + '</p>' +
+        '<p class="prop-card-tip">' + prop.tip + '</p>';
+      card.addEventListener('click', function () {
+        state.selectedPropId = prop.id;
+        renderPropStudio();
+        showToast(prop.label + ' 선택됨 · 투명 아이콘 PNG 저장 후 배치하세요');
+      });
+      grid.appendChild(card);
+    });
+  }
+
+  function renderPackSelector() {
+    var grid = document.getElementById('packSelectorGrid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    iconStudio.ICON_PACKS.forEach(function (pack) {
+      var unlocked = isUnlocked('pack_' + pack.id, pack.pro);
+      var card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'pack-card' + (pack.id === state.selectedPackId ? ' is-selected' : '');
+      card.setAttribute('data-pack-id', pack.id);
+      var dots = pack.swatches.map(function (c) {
+        return '<span class="swatch-dot" style="background:' + c + '"></span>';
+      }).join('');
+      card.innerHTML =
+        '<div class="pack-card-top">' +
+          '<span class="pack-name">' + pack.name + '</span>' +
+          '<span class="badge ' + (unlocked ? 'badge-free' : 'badge-pro') + '">' + (unlocked ? (pack.pro ? '해제됨' : '무료') : 'PRO') + '</span>' +
+        '</div>' +
+        '<p class="pack-desc">' + pack.desc + '</p>' +
+        '<div class="swatch-row">' + dots + '<span style="font-size:10.5px;color:var(--text-muted);margin-left:4px;">' + pack.pairTrack + '</span></div>';
+      card.addEventListener('click', function () {
+        selectIconPack(pack.id);
+      });
+      grid.appendChild(card);
+    });
+  }
+
+  function selectIconPack(packId) {
+    var pack = iconStudio.getPackById(packId);
+    if (!isUnlocked('pack_' + pack.id, pack.pro)) {
+      openUnlockModal(
+        pack.name + ' 아이콘팩 잠금 해제',
+        '보상형 광고 1편을 시청하면 [' + pack.koName + '] 36종 512×512 PNG 아이콘을 영구적으로 저장할 수 있습니다.',
+        function () {
+          executeRewardedUnlock('pack_' + pack.id, pack.name, function () {
+            state.selectedPackId = pack.id;
+            savePersistedState();
+            renderPackSelector();
+            renderIconsGrid();
+          });
+        }
+      );
+      return;
+    }
+    state.selectedPackId = pack.id;
+    savePersistedState();
+    renderPackSelector();
+    renderIconsGrid();
+  }
+
+  function renderIconsGrid() {
+    var grid = document.getElementById('iconsGrid');
+    if (!grid) return;
+    var pack = iconStudio.getPackById(state.selectedPackId);
+    var hint = document.getElementById('activePackHint');
+    if (hint) hint.textContent = pack.name + ' (' + pack.koName + ') · 36종 아이콘 — 개별 탭으로 512×512 PNG 저장';
+
+    grid.innerHTML = '';
+    iconStudio.ICONS.forEach(function (iconObj) {
+      var tile = document.createElement('button');
+      tile.type = 'button';
+      tile.className = 'icon-tile';
+      tile.setAttribute('aria-label', iconObj.label + ' 아이콘 PNG 저장');
+
+      var c = document.createElement('canvas');
+      iconStudio.renderIconToCanvas(c, pack.id, iconObj, 128);
+      var lbl = document.createElement('span');
+      lbl.className = 'icon-tile-label';
+      lbl.textContent = iconObj.label;
+
+      tile.appendChild(c);
+      tile.appendChild(lbl);
+      tile.addEventListener('click', function () {
+        var dataUrl = iconStudio.renderIconPngDataUrl(pack.id, iconObj, 512);
+        savePng(dataUrl, 'foldflow-' + pack.id + '-' + iconObj.id + '.png', 'Icons_' + pack.id);
+      });
+      grid.appendChild(tile);
+    });
+  }
+
+  function renderFrameSelector() {
+    var row = document.getElementById('frameSelectorRow');
+    if (!row) return;
+    row.innerHTML = '';
+    photoStudio.FRAMES.forEach(function (fr) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'frame-chip' + (fr.id === state.photoFrameId ? ' is-active' : '');
+      btn.innerHTML = '<span class="frame-chip-title">' + fr.name + '</span><span class="frame-chip-sub">' + fr.desc + '</span>';
+      btn.addEventListener('click', function () {
+        state.photoFrameId = fr.id;
+        savePersistedState();
+        renderFrameSelector();
+        renderPhotoPreviews();
+      });
+      row.appendChild(btn);
+    });
+  }
+
+  function renderPhotoPreviews() {
+    var coverCanvas = document.getElementById('photoCoverCanvas');
+    var unfoldCanvas = document.getElementById('photoUnfoldCanvas');
+    if (!coverCanvas || !unfoldCanvas) return;
+    if (!state.photoCoverSource) {
+      state.photoCoverSource = photoStudio.createStudioSampleCanvas('warm_gallery');
+    }
+    if (!state.photoUnfoldSource) {
+      state.photoUnfoldSource = state.photoCoverSource;
+    }
+    photoStudio.renderPhotoComposition(coverCanvas, state.photoCoverSource, state.photoFrameId, 'cover');
+    photoStudio.renderPhotoComposition(unfoldCanvas, state.photoUnfoldSource, state.photoFrameId, 'unfold');
+  }
+
+  function updateDioramaUI() {
+    var ed = getCurrentEdition();
+    applyAdaptiveTheme(ed);
+
+    document.getElementById('activeEditionTitle').textContent = ed.displayName;
+    document.getElementById('activeEditionSubtitle').textContent = ed.subtitle;
+    var badge = document.getElementById('activeEditionBadge');
+    var unlocked = isUnlocked(ed.id, ed.pro);
+    badge.className = 'badge ' + (unlocked ? 'badge-free' : 'badge-pro');
+    badge.textContent = unlocked ? (ed.pro ? 'PRO 해제됨' : '무료') : 'PRO';
+
+    renderMoodPills();
+    renderRoomsGrid();
+    renderPropPinsOverlay();
+    renderPropStudio();
+  }
+
+  function setFormFactor(mode) {
+    state.formFactor = mode;
+    var frame = document.getElementById('deviceFrame');
+    if (frame) frame.setAttribute('data-form', mode);
+    document.getElementById('modeCoverBtn').classList.toggle('is-active', mode === 'cover');
+    document.getElementById('modeUnfoldBtn').classList.toggle('is-active', mode === 'unfold');
+
+    state.targetFoldDeg = mode === 'cover' ? 42 : 180;
+    state.bloomStartMs = performance.now();
+    var slider = document.getElementById('hingeSlider');
+    var readout = document.getElementById('hingeReadout');
+    if (slider) slider.value = String(state.targetFoldDeg);
+    if (readout) readout.textContent = state.targetFoldDeg + '°';
+
+    setTimeout(renderPropPinsOverlay, 360);
+  }
+
+  function resizeDioramaCanvas() {
+    var canvas = document.getElementById('dioramaCanvas');
+    if (!canvas) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var rect = canvas.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
+    var targetW = Math.round(rect.width * dpr);
+    var targetH = Math.round(rect.height * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+  }
+
+  function animationLoop(nowMs) {
+    requestAnimationFrame(animationLoop);
+    if (document.hidden) return;
+
+    var minInterval = state.fpsCap <= 30 ? 32 : 15;
+    if (lastFrameMs && (nowMs - lastFrameMs) < minInterval) return;
+    var dt = lastFrameMs ? Math.min(0.08, (nowMs - lastFrameMs) / 1000) : 0.016;
+    lastFrameMs = nowMs;
+
+    var speedMul = state.speed === 'calm' ? 0.58 : (state.speed === 'lively' ? 1.45 : 1.0);
+    animTimeSec += dt * speedMul;
+
+    // 부드러운 힌지 각도 보간
+    var diff = state.targetFoldDeg - state.foldDeg;
+    if (Math.abs(diff) > 0.25) {
+      state.foldDeg += diff * Math.min(1, dt * 9.5);
+      if (state.showPropPins) renderPropPinsOverlay();
     } else {
-      showToast('이미지 저장에 실패했습니다. 다시 시도해 주세요.');
+      state.foldDeg = state.targetFoldDeg;
+    }
+
+    var bloomPhase = state.bloomStartMs ? Math.min(1, (nowMs - state.bloomStartMs) / 900) : 0;
+    if (bloomPhase >= 1) state.bloomStartMs = 0;
+
+    if (state.activeTab === 'diorama') {
+      var canvas = document.getElementById('dioramaCanvas');
+      if (canvas) {
+        resizeDioramaCanvas();
+        var ctx = canvas.getContext('2d');
+        renderer.renderFrame(ctx, canvas.width, canvas.height, {
+          edition: getCurrentEdition(),
+          foldDeg: state.foldDeg,
+          timeSec: animTimeSec,
+          bloomPhase: bloomPhase,
+          parallaxX: state.parallaxX,
+          parallaxY: state.parallaxY,
+          ripples: state.ripples
+        });
+      }
     }
   }
 
-  /* =========================================================================
-   * MY PHOTO DUAL HINGE STUDIO
-   * ========================================================================= */
-  function loadSampleIntoStudio(sampleId, notify) {
-    state.studioSampleId = sampleId;
-    var sampleCanvas = Studio.createProceduralSampleCanvas(sampleId);
-    studioCoverImage = sampleCanvas;
-    studioUnfoldImage = sampleCanvas;
-    saveState();
-    renderStudioControls();
-    renderStudioCanvas();
-    if (notify) {
-      showToast('샘플 이미지가 듀얼 스튜디오에 적용되었습니다!');
+  async function openGoodLockShortcut() {
+    var plugin = getNativeFoldFlowPlugin();
+    if (plugin && typeof plugin.openGoodLockOrThemePark === 'function') {
+      try {
+        var res = await plugin.openGoodLockOrThemePark();
+        if (res && res.opened) {
+          showToast('Good Lock 실행 완료 (' + res.packageName + ')');
+          return;
+        }
+        showToast('Galaxy Store에서 Good Lock · Home Up · Theme Park를 설치해 주세요.');
+        return;
+      } catch (_e) {}
     }
+    showToast('Android 기기에서 Good Lock(Home Up / Theme Park)을 바로 실행합니다.');
   }
 
-  function handleLocalFileUpload(file, target) {
+  function handlePhotoFile(file, target) {
     if (!file) return;
     var reader = new FileReader();
-    reader.onload = function (ev) {
-      var img = new Image();
-      img.onload = function () {
-        if (target === 'dual') {
-          studioCoverImage = img;
-          studioUnfoldImage = img;
-          showToast('1장 자동 듀얼 크롭(커버 9:21 + 펼침 6:5) 적용 완료!');
+    reader.onload = function () {
+      var im = new Image();
+      im.onload = function () {
+        if (target === 'single') {
+          state.photoCoverSource = im;
+          state.photoUnfoldSource = im;
+          showToast('커버 & 펼침 자동 듀얼 크롭 완료 (로컬 처리)');
         } else if (target === 'cover') {
-          studioCoverImage = img;
-          state.studioMode = 'cover';
-          showToast('커버 전용 사진이 로컬에 적용되었습니다!');
+          state.photoCoverSource = im;
+          showToast('커버 사진 적용 완료');
         } else {
-          studioUnfoldImage = img;
-          state.studioMode = 'unfold';
-          showToast('펼침 전용 사진이 로컬에 적용되었습니다!');
+          state.photoUnfoldSource = im;
+          showToast('펼침 사진 적용 완료');
         }
-        renderStudioControls();
-        renderStudioCanvas();
+        renderPhotoPreviews();
       };
-      img.src = ev.target.result;
+      im.src = String(reader.result || '');
     };
     reader.readAsDataURL(file);
   }
 
-  function getActiveStudioFrameMeta() {
-    for (var i = 0; i < Studio.OVERLAY_FRAMES.length; i++) {
-      if (Studio.OVERLAY_FRAMES[i].id === state.studioFrameId) return Studio.OVERLAY_FRAMES[i];
-    }
-    return Studio.OVERLAY_FRAMES[0];
-  }
-
-  function renderStudioCanvas() {
-    var mode = state.studioMode === 'cover' ? 'cover' : 'unfold';
-    var w = mode === 'cover' ? 126 : 294;
-    var h = mode === 'cover' ? 270 : 248;
-    studioDeviceFrame.style.width = w + 'px';
-    studioDeviceFrame.style.height = h + 'px';
-    if (studioCanvas.width !== w * 2 || studioCanvas.height !== h * 2) {
-      studioCanvas.width = w * 2;
-      studioCanvas.height = h * 2;
-    }
-
-    var img = mode === 'cover' ? (studioCoverImage || studioUnfoldImage) : (studioUnfoldImage || studioCoverImage);
-    Studio.renderStudioPreview(studioCanvas, {
-      image: img,
-      mode: mode,
-      frameId: state.studioFrameId,
-      zoom: Number(state.studioZoom || 100) / 100,
-      offsetX: Number(state.studioPanX || 0) / 100
-    });
-
-    var frameMeta = getActiveStudioFrameMeta();
-    studioStatusPill.textContent = (mode === 'cover' ? '내 사진 커버 9:21 · ' : '내 사진 펼침 6:5 · ') + frameMeta.name;
-    btnStudioCover.classList.toggle('is-active', mode === 'cover');
-    btnStudioUnfold.classList.toggle('is-active', mode === 'unfold');
-  }
-
-  function renderStudioControls() {
-    studioZoom.value = String(state.studioZoom);
-    studioZoomVal.textContent = state.studioZoom + '%';
-    studioPanX.value = String(state.studioPanX);
-    studioPanVal.textContent = state.studioPanX === 0 ? '중앙' : (state.studioPanX > 0 ? '우측 +' + state.studioPanX + '%' : '좌측 ' + state.studioPanX + '%');
-
-    studioSampleGroup.innerHTML = '';
-    Studio.SAMPLE_DEMOS.forEach(function (sm) {
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'chip-btn' + (state.studioSampleId === sm.id ? ' is-active' : '');
-      btn.setAttribute('data-sample-id', sm.id);
-      btn.textContent = sm.name;
+  function bindEvents() {
+    document.querySelectorAll('.nav-tab').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        loadSampleIntoStudio(sm.id, true);
+        switchTab(btn.getAttribute('data-tab'));
       });
-      studioSampleGroup.appendChild(btn);
     });
 
-    studioFrameGrid.innerHTML = '';
-    Studio.OVERLAY_FRAMES.forEach(function (fr) {
-      var card = document.createElement('button');
-      card.type = 'button';
-      card.className = 'frame-card' + (state.studioFrameId === fr.id ? ' is-selected' : '');
-      card.setAttribute('data-frame-id', fr.id);
-      card.innerHTML =
-        '<div class="frame-card-title">' + fr.name + '</div>' +
-        '<div class="frame-card-desc">' + fr.desc + '</div>';
-      card.addEventListener('click', function () {
-        state.studioFrameId = fr.id;
-        saveState();
-        renderStudioControls();
-        renderStudioCanvas();
-      });
-      studioFrameGrid.appendChild(card);
+    document.getElementById('themeModeBtn').addEventListener('click', function () {
+      var curr = document.body.getAttribute('data-studio-theme') || 'light';
+      state.manualThemeMode = curr === 'dark' ? 'light' : 'dark';
+      applyAdaptiveTheme(getCurrentEdition());
     });
-  }
 
-  async function handleExportStudioImage(mode) {
-    var img = mode === 'cover' ? (studioCoverImage || studioUnfoldImage) : (studioUnfoldImage || studioCoverImage);
-    var exported = Studio.exportStudioHdDataUrl({
-      image: img,
-      mode: mode,
-      frameId: state.studioFrameId,
-      zoom: Number(state.studioZoom || 100) / 100,
-      offsetX: Number(state.studioPanX || 0) / 100
+    document.getElementById('modeCoverBtn').addEventListener('click', function () {
+      setFormFactor('cover');
     });
-    var res = await Bridge.saveImage(exported.dataUrl, exported.fileName, 'MyPhotoDual');
-    if (res && res.ok) {
-      var label = mode === 'cover' ? '내 사진 커버(1080×2520)' : '내 사진 펼침(2176×1812)';
-      showToast(label + ' HD PNG 저장 완료!');
-    } else {
-      showToast('이미지 저장에 실패했습니다.');
-    }
-  }
-
-  /* =========================================================================
-   * ICON PACKS STUDIO (6 PACKS × 36 = 216 ORIGINAL VECTOR ICONS)
-   * ========================================================================= */
-  function renderPackSelector() {
-    packSelectorGrid.innerHTML = '';
-    var previewIcons = ['phone', 'camera', 'music', 'settings'];
-
-    Icons.ICON_PACKS.forEach(function (pack) {
-      var unlocked = isPackUnlocked(pack);
-      var card = document.createElement('button');
-      card.type = 'button';
-      card.className = 'pack-card' + (pack.id === state.packId ? ' is-selected' : '');
-      card.setAttribute('data-pack-id', pack.id);
-
-      var badgeCls = pack.tier === 'free' ? 'is-free' : (unlocked ? 'is-unlocked' : 'is-pro-locked');
-      var badgeTxt = pack.tier === 'free' ? '무료' : (unlocked ? '해제됨' : 'PRO');
-
-      card.innerHTML =
-        '<div class="pack-card-top">' +
-          '<span class="pack-card-name">' + pack.name + '</span>' +
-          '<span class="tier-tag ' + badgeCls + '" style="font-size:10px; padding:2px 7px;">' + badgeTxt + '</span>' +
-        '</div>' +
-        '<div class="pack-mini-strip"></div>' +
-        '<div class="pack-card-desc">' + pack.desc + '</div>';
-
-      var strip = card.querySelector('.pack-mini-strip');
-      previewIcons.forEach(function (iconId) {
-        var c = document.createElement('canvas');
-        c.className = 'pack-mini-canvas';
-        Icons.renderIconToCanvas(c, pack.id, iconId, 72);
-        strip.appendChild(c);
-      });
-
-      card.addEventListener('click', function () {
-        state.packId = pack.id;
-        saveState();
-        renderPackSelector();
-        renderSelectedPackInfo();
-        renderIconGrid();
-      });
-
-      packSelectorGrid.appendChild(card);
+    document.getElementById('modeUnfoldBtn').addEventListener('click', function () {
+      setFormFactor('unfold');
     });
-  }
 
-  function renderSelectedPackInfo() {
-    var pack = Icons.getPackById(state.packId);
-    var unlocked = isPackUnlocked(pack);
-
-    selectedPackTitle.textContent = pack.name + ' (' + Icons.ICON_ITEMS.length + '종)';
-    selectedPackDesc.textContent = pack.desc + ' · 각 아이콘을 탭하면 512×512 PNG가 즉시 저장됩니다.';
-
-    selectedPackBadge.className = 'tier-tag ' + (
-      pack.tier === 'free' ? 'is-free' : (unlocked ? 'is-unlocked' : 'is-pro-locked')
-    );
-    selectedPackBadge.textContent = pack.tier === 'free'
-      ? '무료 팩'
-      : (unlocked ? 'PRO 해제 완료' : 'PRO · 광고 1편 영구 해제');
-
-    if (unlocked) {
-      btnExportPack.classList.remove('is-reward');
-      btnExportPack.textContent = Bridge.isNative()
-        ? '36종 아이콘팩 갤러리 일괄 저장 (Pictures/FoldFlow/' + pack.folderName + ')'
-        : '대표 아이콘 PNG 저장 & 36종 굿락 가이드';
-    } else {
-      btnExportPack.classList.add('is-reward');
-      btnExportPack.textContent = Bridge.isNative()
-        ? '🎬 보상형 광고 1편 보고 [' + pack.name + '] 영구 해제'
-        : '✨ [' + pack.name + '] 웹 체험 영구 잠금 해제';
-    }
-  }
-
-  function renderIconGrid() {
-    iconGrid.innerHTML = '';
-    var pack = Icons.getPackById(state.packId);
-    Icons.ICON_ITEMS.forEach(function (item) {
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'icon-tile';
-      btn.setAttribute('data-icon-id', item.id);
-      btn.title = pack.name + ' - ' + item.label + ' (512×512 PNG 저장)';
-
-      var c = document.createElement('canvas');
-      c.className = 'icon-tile-canvas';
-      Icons.renderIconToCanvas(c, pack.id, item.id, 104);
-
-      var label = document.createElement('span');
-      label.className = 'icon-tile-label';
-      label.textContent = item.label;
-
-      btn.appendChild(c);
-      btn.appendChild(label);
-
-      btn.addEventListener('click', async function () {
-        if (!isPackUnlocked(pack)) {
-          var ok = await handleUnlockPack(pack);
-          if (!ok) return;
-        }
-        var exp = Icons.exportIconPngDataUrl(pack.id, item.id);
-        var res = await Bridge.saveImage(exp.dataUrl, exp.fileName, exp.folderName);
-        if (res && res.ok) {
-          showToast('[' + item.label + '] 512×512 PNG 저장 완료!');
-        }
-      });
-
-      iconGrid.appendChild(btn);
+    document.getElementById('togglePinsBtn').addEventListener('click', function () {
+      state.showPropPins = !state.showPropPins;
+      var btn = document.getElementById('togglePinsBtn');
+      btn.classList.toggle('is-active', state.showPropPins);
+      btn.setAttribute('aria-pressed', state.showPropPins ? 'true' : 'false');
+      renderPropPinsOverlay();
+      showToast(state.showPropPins ? '소품 핫스팟 핀 표시됨 (소품을 탭해 추천 앱 확인)' : '소품 핀 숨김');
     });
-  }
 
-  async function handleExportPack() {
-    if (isExportingBatch) return;
-    var pack = Icons.getPackById(state.packId);
-    if (!isPackUnlocked(pack)) {
-      await handleUnlockPack(pack);
-      return;
-    }
+    document.getElementById('jumpToPinsBtn').addEventListener('click', function () {
+      state.showPropPins = true;
+      var btn = document.getElementById('togglePinsBtn');
+      btn.classList.add('is-active');
+      btn.setAttribute('aria-pressed', 'true');
+      switchTab('diorama');
+      setTimeout(renderPropPinsOverlay, 80);
+    });
 
-    if (Bridge.isNative()) {
-      isExportingBatch = true;
-      btnExportPack.disabled = true;
-      var savedCount = 0;
-      try {
-        for (var i = 0; i < Icons.ICON_ITEMS.length; i++) {
-          var item = Icons.ICON_ITEMS[i];
-          exportProgress.textContent = '갤러리 저장 중... (' + (i + 1) + ' / ' + Icons.ICON_ITEMS.length + ')';
-          var exp = Icons.exportIconPngDataUrl(pack.id, item.id);
-          var res = await Bridge.saveImage(exp.dataUrl, exp.fileName, exp.folderName);
-          if (res && res.ok) savedCount++;
-        }
-        exportProgress.textContent = '완료! Pictures/FoldFlow/' + pack.folderName + ' 폴더에 ' + savedCount + '개 저장됨';
-        showToast(pack.name + ' 36종 아이콘이 갤러리에 저장되었습니다!');
-      } finally {
-        isExportingBatch = false;
-        btnExportPack.disabled = false;
+    var slider = document.getElementById('hingeSlider');
+    slider.addEventListener('input', function () {
+      var val = Number(slider.value);
+      state.targetFoldDeg = val;
+      state.foldDeg = val;
+      document.getElementById('hingeReadout').textContent = val + '°';
+      var frame = document.getElementById('deviceFrame');
+      var targetForm = val < 72 ? 'cover' : 'unfold';
+      if (state.formFactor !== targetForm) {
+        state.formFactor = targetForm;
+        frame.setAttribute('data-form', targetForm);
+        document.getElementById('modeCoverBtn').classList.toggle('is-active', targetForm === 'cover');
+        document.getElementById('modeUnfoldBtn').classList.toggle('is-active', targetForm === 'unfold');
       }
-    } else {
-      var sample = Icons.exportIconPngDataUrl(pack.id, 'phone');
-      await Bridge.saveImage(sample.dataUrl, sample.fileName, sample.folderName);
-      exportProgress.textContent = '웹 미리보기: 대표 아이콘 PNG 다운로드 완료 (아래 36개 아이콘을 개별 탭해 512×512 PNG 저장 가능)';
-      showToast('대표 512×512 PNG 저장 완료! 아래 36개 아이콘도 개별 저장 가능합니다.');
-    }
-  }
+      renderPropPinsOverlay();
+    });
 
-  async function handleOpenThemePark() {
-    var res = await Bridge.openGoodLockOrThemePark();
-    if (res && res.opened) {
-      showToast('Theme Park / Good Lock을 실행했습니다!');
-    } else {
-      openModal({
-        title: 'Good Lock · Theme Park 적용 안내',
-        html:
-          '<p>기기에 <strong>Good Lock</strong> 또는 <strong>Theme Park</strong> 앱이 설치되어 있지 않거나 웹 환경에서 실행 중입니다.</p>' +
-          '<ol style="padding-left:18px; margin:8px 0;">' +
-            '<li>Galaxy Store에서 <b>Good Lock</b> 및 <b>Theme Park</b> 모듈을 설치하세요.</li>' +
-            '<li>FoldFlow에서 <b>[36종 아이콘팩 갤러리 일괄 저장]</b>으로 PNG를 저장하세요.</li>' +
-            '<li><b>Theme Park → 아이콘 → 새로 만들기</b>에서 <code>FoldFlow</code> 폴더의 아이콘을 적용하세요.</li>' +
-          '</ol>' +
-          '<p style="font-size:12px; color:#94A3B8;">※ FoldFlow는 삼성전자/Good Lock과 비제휴 독립 유틸리티입니다.</p>',
-        primaryText: '적용 가이드 탭 보기',
-        secondaryText: '닫기',
-        onPrimary: function () {
-          switchTab('guide');
-        }
+    // 캔버스 터치 리플 + 마우스 미세 패럴랙스
+    var canvas = document.getElementById('dioramaCanvas');
+    canvas.addEventListener('pointerdown', function (ev) {
+      var rect = canvas.getBoundingClientRect();
+      var sx = canvas.width / Math.max(1, rect.width);
+      var sy = canvas.height / Math.max(1, rect.height);
+      state.ripples.push({
+        x: (ev.clientX - rect.left) * sx,
+        y: (ev.clientY - rect.top) * sy,
+        startSec: animTimeSec,
+        maxRadius: Math.min(canvas.width, canvas.height) * 0.22
       });
-    }
-  }
-
-  function showGuideModal() {
-    openModal({
-      title: '굿락(Theme Park) 3단계 아이콘 적용법',
-      html:
-        '<ol style="padding-left:18px; margin:4px 0 10px; line-height:1.7;">' +
-          '<li><strong>1단계:</strong> FoldFlow에서 팩을 선택하고 <b>갤러리 저장</b> (<code>Pictures/FoldFlow/팩이름/</code>)</li>' +
-          '<li><strong>2단계:</strong> <b>Theme Park → 아이콘 → 새로 만들기</b> 진입</li>' +
-          '<li><strong>3단계:</strong> 갤러리에서 저장된 512×512 PNG 선택 후 적용 완료!</li>' +
-        '</ol>',
-      primaryText: '확인'
     });
-  }
 
-  /* Animation Loop (Honors 30fps / 60fps power-saving cap & touch ripples) */
-  function animationLoop(nowMs) {
-    requestAnimationFrame(animationLoop);
-    if (document.hidden || state.activeTab !== 'wallpapers') return;
+    canvas.addEventListener('pointermove', function (ev) {
+      var rect = canvas.getBoundingClientRect();
+      if (rect.width < 10) return;
+      state.parallaxX = ((ev.clientX - rect.left) / rect.width - 0.5) * 2;
+      state.parallaxY = ((ev.clientY - rect.top) / rect.height - 0.5) * 2;
+    });
 
-    var minInterval = state.fpsCap <= 30 ? 33.3 : 16.0;
-    if (nowMs - lastFrameMs < minInterval) return;
-    lastFrameMs = nowMs;
+    canvas.addEventListener('pointerleave', function () {
+      state.parallaxX = 0;
+      state.parallaxY = 0;
+    });
 
-    var elapsedSec = (nowMs - animStartMs) / 1000;
-    var bloomProgress = Math.min(1, Math.max(0, (nowMs - bloomStartMs) / BLOOM_DURATION_MS));
+    // 트랙 필터 (전체 / Cozy Light / Dark Lounge)
+    document.querySelectorAll('.filter-chip').forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        state.trackFilter = chip.getAttribute('data-track');
+        document.querySelectorAll('.filter-chip').forEach(function (c) {
+          c.classList.toggle('is-active', c === chip);
+        });
+        renderRoomsGrid();
+      });
+    });
 
-    var activeRipples = [];
-    for (var i = 0; i < touchRipples.length; i++) {
-      var age = (nowMs - touchRipples[i].bornMs) / 1000;
-      if (age < 1.35) {
-        activeRipples.push({ nx: touchRipples[i].nx, ny: touchRipples[i].ny, ageSec: age });
+    // 속도 / FPS 설정
+    document.querySelectorAll('#speedGroup .segment-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.speed = btn.getAttribute('data-speed');
+        document.querySelectorAll('#speedGroup .segment-btn').forEach(function (b) {
+          b.classList.toggle('is-active', b === btn);
+        });
+        savePersistedState();
+      });
+    });
+
+    document.querySelectorAll('#fpsGroup .segment-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.fpsCap = Number(btn.getAttribute('data-fps'));
+        document.querySelectorAll('#fpsGroup .segment-btn').forEach(function (b) {
+          b.classList.toggle('is-active', b === btn);
+        });
+        savePersistedState();
+      });
+    });
+
+    // 라이브 배경화면 적용
+    document.getElementById('applyLiveBtn').addEventListener('click', async function () {
+      var ed = getCurrentEdition();
+      var plugin = getNativeFoldFlowPlugin();
+      if (plugin && typeof plugin.applyLiveWallpaper === 'function') {
+        try {
+          await plugin.applyLiveWallpaper({
+            themeId: ed.id,
+            speed: state.speed,
+            accentIndex: ed.moodCode,
+            fpsCap: state.fpsCap
+          });
+          showToast(ed.displayName + ' 라이브 배경화면 설정 화면을 열었습니다.');
+          return;
+        } catch (err) {
+          showToast('라이브 배경화면 실행 실패: ' + (err && err.message ? err.message : ''));
+          return;
+        }
       }
-    }
-    if (activeRipples.length !== touchRipples.length) {
-      touchRipples = touchRipples.filter(function (r) { return (nowMs - r.bornMs) < 1350; });
-    }
+      showToast('Android 앱에서 [' + ed.displayName + '] 3D 라이브 배경화면이 즉시 적용됩니다.');
+    });
 
-    Themes.renderWallpaperFrame(wallpaperCtx, wallpaperCanvas.width, wallpaperCanvas.height, {
-      themeId: state.themeId,
-      accentIndex: state.accentIndex,
-      speed: state.speed,
-      timeSec: elapsedSec,
-      hingeAngle: state.hingeAngle,
-      bloomProgress: bloomProgress,
-      showHingeCue: true,
-      ripples: activeRipples
+    // 커버 / 펼침 HD PNG 저장
+    document.getElementById('saveCoverPngBtn').addEventListener('click', function () {
+      var out = renderer.exportDioramaPng(getCurrentEdition(), 'cover');
+      savePng(out.dataUrl, out.fileName, 'Diorama_HD');
+    });
+
+    document.getElementById('saveUnfoldPngBtn').addEventListener('click', function () {
+      var out = renderer.exportDioramaPng(getCurrentEdition(), 'unfold');
+      savePng(out.dataUrl, out.fileName, 'Diorama_HD');
+    });
+
+    // 소품 폰꾸 투명 아이콘 & 가이드링 저장
+    document.getElementById('downloadTransparentIconBtn').addEventListener('click', function () {
+      var out = renderer.exportTransparentPropIconPng(false);
+      savePng(out.dataUrl, out.fileName, 'HomeUp_Props');
+    });
+    document.getElementById('downloadGuideRingBtn').addEventListener('click', function () {
+      var out = renderer.exportTransparentPropIconPng(true);
+      savePng(out.dataUrl, out.fileName, 'HomeUp_Props');
+    });
+    document.getElementById('openGoodLockPropsBtn').addEventListener('click', openGoodLockShortcut);
+    document.getElementById('openThemeParkBtn').addEventListener('click', openGoodLockShortcut);
+
+    // 아이콘팩 액션
+    document.getElementById('matchRoomPackBtn').addEventListener('click', function () {
+      var room = getCurrentRoom();
+      selectIconPack(room.recommendedIconPack);
+      showToast(room.title + '에 어울리는 아이콘팩으로 맞췄습니다.');
+    });
+
+    document.getElementById('exportPackAllBtn').addEventListener('click', async function () {
+      var pack = iconStudio.getPackById(state.selectedPackId);
+      var plugin = getNativeFoldFlowPlugin();
+      if (plugin && typeof plugin.saveImageToGallery === 'function') {
+        showToast(pack.name + ' 36종 저장 중...');
+        var okCount = 0;
+        for (var i = 0; i < iconStudio.ICONS.length; i++) {
+          var ic = iconStudio.ICONS[i];
+          var url = iconStudio.renderIconPngDataUrl(pack.id, ic, 512);
+          try {
+            var res = await plugin.saveImageToGallery({
+              base64: url,
+              fileName: 'foldflow-' + pack.id + '-' + ic.id + '.png',
+              subfolder: 'Icons_' + pack.id
+            });
+            if (res && res.ok) okCount++;
+          } catch (_e) {}
+        }
+        showToast(pack.name + ' ' + okCount + '/36종 저장 완료! (Pictures/FoldFlow/Icons_' + pack.id + ')');
+      } else {
+        // 웹에서는 대표 아이콘 샘플 저장 + 개별 클릭 안내
+        var first = iconStudio.ICONS[0];
+        triggerWebDownload(iconStudio.renderIconPngDataUrl(pack.id, first, 512), 'foldflow-' + pack.id + '-' + first.id + '.png');
+        showToast('웹에서는 아이콘을 클릭해 개별 512px PNG 저장 · 앱에서는 36종 일괄 갤러리 저장!');
+      }
+    });
+
+    // 내 사진 듀얼 스튜디오
+    document.getElementById('photoSingleInput').addEventListener('change', function (e) {
+      handlePhotoFile(e.target.files && e.target.files[0], 'single');
+    });
+    document.getElementById('photoCoverInput').addEventListener('change', function (e) {
+      handlePhotoFile(e.target.files && e.target.files[0], 'cover');
+    });
+    document.getElementById('photoUnfoldInput').addEventListener('change', function (e) {
+      handlePhotoFile(e.target.files && e.target.files[0], 'unfold');
+    });
+    document.getElementById('sampleWarmBtn').addEventListener('click', function () {
+      var c = photoStudio.createStudioSampleCanvas('warm_gallery');
+      state.photoCoverSource = c;
+      state.photoUnfoldSource = c;
+      renderPhotoPreviews();
+      showToast('햇살 아틀리에 샘플 적용됨');
+    });
+    document.getElementById('sampleDarkBtn').addEventListener('click', function () {
+      var c = photoStudio.createStudioSampleCanvas('dark_arch');
+      state.photoCoverSource = c;
+      state.photoUnfoldSource = c;
+      renderPhotoPreviews();
+      showToast('미드나잇 아치 샘플 적용됨');
+    });
+    document.getElementById('savePhotoCoverBtn').addEventListener('click', function () {
+      var out = photoStudio.exportPhotoPng(state.photoCoverSource, state.photoFrameId, 'cover');
+      savePng(out.dataUrl, out.fileName, 'MyPhoto_Dual');
+    });
+    document.getElementById('savePhotoUnfoldBtn').addEventListener('click', function () {
+      var out = photoStudio.exportPhotoPng(state.photoUnfoldSource, state.photoFrameId, 'unfold');
+      savePng(out.dataUrl, out.fileName, 'MyPhoto_Dual');
+    });
+    document.getElementById('resetPhotoBtn').addEventListener('click', function () {
+      var c = photoStudio.createStudioSampleCanvas('warm_gallery');
+      state.photoCoverSource = c;
+      state.photoUnfoldSource = c;
+      state.photoFrameId = 'editorial_cream';
+      renderFrameSelector();
+      renderPhotoPreviews();
+      showToast('기본 샘플로 초기화되었습니다.');
+    });
+
+    // 보상형 잠금 해제 모달
+    document.getElementById('unlockCancelBtn').addEventListener('click', closeUnlockModal);
+    document.getElementById('unlockConfirmBtn').addEventListener('click', function () {
+      var cb = pendingUnlock;
+      closeUnlockModal();
+      if (typeof cb === 'function') cb();
+    });
+    document.getElementById('unlockModal').addEventListener('click', function (ev) {
+      if (ev.target && ev.target.id === 'unlockModal') closeUnlockModal();
+    });
+
+    window.addEventListener('resize', function () {
+      resizeDioramaCanvas();
+      if (state.showPropPins) renderPropPinsOverlay();
     });
   }
 
-  /* Event Wiring */
-  navTabs.forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      switchTab(btn.getAttribute('data-tab'));
-    });
-  });
-
-  wallpaperCanvas.addEventListener('pointerdown', function (e) {
-    var rect = wallpaperCanvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    var nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    var ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-    touchRipples.push({ nx: nx, ny: ny, bornMs: performance.now() });
-    if (touchRipples.length > 6) touchRipples.shift();
-  });
-
-  btnModeCover.addEventListener('click', function () {
-    state.hingeAngle = 0;
-    saveState();
-    updateDeviceFrameGeometry();
-    triggerBloom();
-  });
-
-  btnModeUnfold.addEventListener('click', function () {
-    state.hingeAngle = 180;
-    saveState();
-    updateDeviceFrameGeometry();
-    triggerBloom();
-  });
-
-  btnReplayBloom.addEventListener('click', function () {
-    triggerBloom();
-    showToast('0.9초 Unfold Bloom 애니메이션 재생!');
-  });
-
-  hingeSlider.addEventListener('input', function () {
-    state.hingeAngle = Number(hingeSlider.value);
-    saveState();
-    updateDeviceFrameGeometry();
-  });
-
-  Array.prototype.forEach.call(speedGroup.querySelectorAll('.chip-btn'), function (btn) {
-    btn.addEventListener('click', function () {
-      state.speed = btn.getAttribute('data-speed');
-      saveState();
-      renderSelectedThemeControls();
-    });
-  });
-
-  Array.prototype.forEach.call(fpsGroup.querySelectorAll('.chip-btn'), function (btn) {
-    btn.addEventListener('click', function () {
-      state.fpsCap = Number(btn.getAttribute('data-fps'));
-      saveState();
-      renderSelectedThemeControls();
-      updateClockText();
-    });
-  });
-
-  btnApplyWallpaper.addEventListener('click', handleApplyLiveWallpaper);
-  btnExportCover.addEventListener('click', function () { handleExportStaticWallpaper('cover'); });
-  btnExportUnfold.addEventListener('click', function () { handleExportStaticWallpaper('unfold'); });
-
-  // Studio events
-  btnStudioCover.addEventListener('click', function () {
-    state.studioMode = 'cover';
-    saveState();
-    renderStudioCanvas();
-  });
-  btnStudioUnfold.addEventListener('click', function () {
-    state.studioMode = 'unfold';
-    saveState();
-    renderStudioCanvas();
-  });
-  studioZoom.addEventListener('input', function () {
-    state.studioZoom = Number(studioZoom.value);
-    saveState();
-    renderStudioControls();
-    renderStudioCanvas();
-  });
-  studioPanX.addEventListener('input', function () {
-    state.studioPanX = Number(studioPanX.value);
-    saveState();
-    renderStudioControls();
-    renderStudioCanvas();
-  });
-  inputPhotoDual.addEventListener('change', function (e) {
-    handleLocalFileUpload(e.target.files && e.target.files[0], 'dual');
-  });
-  inputPhotoCover.addEventListener('change', function (e) {
-    handleLocalFileUpload(e.target.files && e.target.files[0], 'cover');
-  });
-  inputPhotoUnfold.addEventListener('change', function (e) {
-    handleLocalFileUpload(e.target.files && e.target.files[0], 'unfold');
-  });
-  btnStudioExportCover.addEventListener('click', function () { handleExportStudioImage('cover'); });
-  btnStudioExportUnfold.addEventListener('click', function () { handleExportStudioImage('unfold'); });
-
-  btnExportPack.addEventListener('click', handleExportPack);
-  btnOpenThemePark.addEventListener('click', handleOpenThemePark);
-  btnOpenGuideModal.addEventListener('click', showGuideModal);
-  btnGuideOpenTP.addEventListener('click', handleOpenThemePark);
-
-  btnResetUnlocks.addEventListener('click', function () {
-    state.unlockedThemes = [];
-    state.unlockedPacks = [];
-    saveState();
-    renderSelectedThemeControls();
-    renderThemeGallerySelection();
-    renderPackSelector();
-    renderSelectedPackInfo();
-    showToast('PRO 체험 잠금 해제 상태를 초기화했습니다.');
-  });
-
-  /* Init */
-  function init() {
-    envBadge.textContent = Bridge.isNative() ? 'Android 네이티브' : '웹 시뮬레이터';
-    loadSampleIntoStudio(state.studioSampleId || 'neon_seoul', false);
-    switchTab(state.activeTab || 'wallpapers');
-    updateDeviceFrameGeometry();
-    updateClockText();
-    setInterval(updateClockText, 15000);
-    renderSelectedThemeControls();
-    renderThemeGallery();
-    renderPackSelector();
-    renderSelectedPackInfo();
-    renderIconGrid();
-    triggerBloom();
-
-    Themes.renderWallpaperFrame(wallpaperCtx, wallpaperCanvas.width, wallpaperCanvas.height, {
-      themeId: state.themeId,
-      accentIndex: state.accentIndex,
-      speed: state.speed,
-      timeSec: 2.2,
-      hingeAngle: state.hingeAngle,
-      bloomProgress: 1,
-      showHingeCue: true
-    });
-
-    requestAnimationFrame(animationLoop);
-
-    if (AdMob && typeof AdMob.initAndShowBottomBanner === 'function') {
-      AdMob.initAndShowBottomBanner();
-    }
-
-    if ('serviceWorker' in navigator && !Bridge.isNative()) {
+  function registerServiceWorker() {
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
       navigator.serviceWorker.register('./sw.js').catch(function () {});
     }
   }
 
-  init();
+  function init() {
+    loadPersistedState();
+    renderer.preloadAllRooms(catalog);
+    bindEvents();
+    updateDioramaUI();
+    renderPackSelector();
+    renderIconsGrid();
+    renderFrameSelector();
+    renderPhotoPreviews();
+
+    if (admob && typeof admob.initAndShowBottomBanner === 'function') {
+      admob.initAndShowBottomBanner().catch(function () {});
+    }
+    registerServiceWorker();
+    requestAnimationFrame(animationLoop);
+
+    // 테스트·릴스 촬영용 안정적 API 노출
+    window.FoldFlowApp = {
+      state: state,
+      selectRoom: selectRoom,
+      selectEdition: selectEdition,
+      setFormFactor: setFormFactor,
+      switchTab: switchTab,
+      setFoldDeg: function (deg) {
+        var clamped = Math.max(0, Math.min(180, Number(deg) || 0));
+        state.foldDeg = clamped;
+        state.targetFoldDeg = clamped;
+        var sl = document.getElementById('hingeSlider');
+        var ro = document.getElementById('hingeReadout');
+        if (sl) sl.value = String(Math.round(clamped));
+        if (ro) ro.textContent = Math.round(clamped) + '°';
+        renderPropPinsOverlay();
+      },
+      setShowPins: function (on) {
+        state.showPropPins = Boolean(on);
+        var btn = document.getElementById('togglePinsBtn');
+        if (btn) {
+          btn.classList.toggle('is-active', state.showPropPins);
+          btn.setAttribute('aria-pressed', state.showPropPins ? 'true' : 'false');
+        }
+        renderPropPinsOverlay();
+      },
+      unlockAllForPreview: function () {
+        catalog.EDITIONS.forEach(function (e) { state.unlockedIds[e.id] = true; });
+        iconStudio.ICON_PACKS.forEach(function (p) { state.unlockedIds['pack_' + p.id] = true; });
+        updateDioramaUI();
+        renderPackSelector();
+      }
+    };
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
 })();

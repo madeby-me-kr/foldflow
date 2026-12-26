@@ -1,5 +1,5 @@
 /**
- * FoldFlow Google AdMob 클라이언트 (하단 적응형 배너 + 보상형 동영상 광고 영구 잠금 해제)
+ * FoldFlow v3.0 Google AdMob 클라이언트 (하단 적응형 배너 + 보상형 동영상 광고 영구 잠금 해제)
  * - Capacitor 6 + @capacitor-community/admob ^6.2.0 호환
  * - 기본값: Google 공식 테스트 ID (CI에서 scripts/patch-android-native.mjs --inject-web-config로 실 ID 주입)
  * - 웹/PWA 브라우저 환경에서는 오류 없이 안전하게 동작하며, 보상형 잠금 해제 시 웹 체험 해제 플로우 지원

@@ -3,341 +3,264 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0B1120" />
-  <meta name="description" content="FoldFlow v2.0 - X-Ray 투명 기판·사이버 힌지 게이트·한국 자개 라이브 배경화면 16종, 내 사진 듀얼 스튜디오 & 굿락 216종 아이콘팩" />
-  <title>FoldFlow - 폴드 움직이는 배경화면·아이콘팩</title>
-  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <meta name="theme-color" content="#F6F1E8" />
+  <meta name="description" content="접히는 선이 방 모서리가 되는 3D 아이소메트릭 디오라마 라이브 배경화면 12종, 소품 터치 굿락 홈업 폰꾸, 2026 스튜디오 아이콘팩 144종" />
+  <title>FoldFlow v3.0 — 3D 디오라마 폴드 라이브 배경화면 &amp; 아이콘팩</title>
   <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
-<body>
-  <div class="app-shell">
-    <header class="app-header">
-      <div class="brand">
-        <img class="brand-logo" src="./icons/icon.svg" alt="FoldFlow 로고" width="38" height="38" />
-        <div class="brand-text">
-          <h1 class="brand-title">FoldFlow <span class="brand-pill">v2.0 VIRAL</span></h1>
-          <p class="brand-sub">X-Ray·사이버 게이트·자개 라이브 &amp; 내 사진 듀얼·아이콘팩</p>
+<body data-studio-theme="light">
+  <div class="studio-shell">
+    <!-- Top Studio Header -->
+    <header class="studio-header">
+      <div class="brand-lockup">
+        <img class="brand-mark" src="./icons/icon.svg" alt="FoldFlow 3D 디오라마 로고" width="38" height="38" />
+        <div class="brand-title-group">
+          <h1 class="brand-name">FoldFlow <span class="version-pill">v3.0 Studio</span></h1>
+          <p class="brand-sub">3D 디오라마 북-오픈 배경화면 · 소품 터치 폰꾸</p>
         </div>
       </div>
-      <div class="header-status">
-        <span id="envBadge" class="env-badge">웹 시뮬레이터</span>
+      <div class="header-actions">
+        <button id="themeModeBtn" class="icon-chip-btn" type="button" aria-label="스튜디오 라이트/다크 전환">라이트</button>
       </div>
     </header>
 
-    <nav class="nav-tabs" role="tablist" aria-label="주요 메뉴">
-      <button type="button" class="nav-tab is-active" data-tab="wallpapers" role="tab" aria-selected="true">
-        라이브 (16)
-      </button>
-      <button type="button" class="nav-tab" data-tab="studio" role="tab" aria-selected="false">
-        내 사진 듀얼
-      </button>
-      <button type="button" class="nav-tab" data-tab="icons" role="tab" aria-selected="false">
-        아이콘 (216)
-      </button>
-      <button type="button" class="nav-tab" data-tab="guide" role="tab" aria-selected="false">
-        적용 가이드
-      </button>
+    <!-- Frosted Glass 4-Tab Navigation -->
+    <nav class="studio-nav" role="tablist" aria-label="스튜디오 기능 탭">
+      <button class="nav-tab is-active" type="button" role="tab" aria-selected="true" data-tab="diorama">3D 디오라마</button>
+      <button class="nav-tab" type="button" role="tab" aria-selected="false" data-tab="props">소품 폰꾸</button>
+      <button class="nav-tab" type="button" role="tab" aria-selected="false" data-tab="icons">아이콘팩</button>
+      <button class="nav-tab" type="button" role="tab" aria-selected="false" data-tab="photo">내 사진</button>
     </nav>
 
-    <!-- TAB 1: 16 LIVE WALLPAPERS -->
-    <section id="tab-wallpapers" class="tab-panel is-active" role="tabpanel">
-      <div class="wallpaper-layout">
-        <!-- Left/Top: Interactive Fold Hinge Simulator -->
-        <div class="card sim-panel-sticky">
-          <div class="sim-header">
-            <div class="sim-toggle-group" role="group" aria-label="화면 비율 전환">
-              <button type="button" id="btnModeCover" class="sim-mode-btn">접힘 커버 9:21</button>
-              <button type="button" id="btnModeUnfold" class="sim-mode-btn is-active">펼침 메인 6:5</button>
-            </div>
-            <button type="button" id="btnReplayBloom" class="bloom-btn">✨ 블룸 재생</button>
+    <!-- ==================================================================
+         TAB 1: 3D DIORAMA STUDIO (Book-Open Hinge Viewer + 4 Rooms × 3 Moods)
+         ================================================================== -->
+    <section id="tab-diorama" class="tab-panel is-active" role="tabpanel">
+      <article class="stage-card">
+        <div class="stage-toolbar">
+          <div class="segment-group" role="group" aria-label="화면 비율 전환">
+            <button id="modeCoverBtn" class="segment-btn" type="button">접힘 9:21</button>
+            <button id="modeUnfoldBtn" class="segment-btn is-active" type="button">펼침 6:5</button>
           </div>
+          <button id="togglePinsBtn" class="pin-toggle-btn" type="button" aria-pressed="false">소품 핀 보기</button>
+        </div>
 
-          <div class="sim-stage-wrap">
-            <div id="foldDeviceFrame" class="fold-device-frame" style="width: 294px; height: 248px;">
-              <div class="fold-screen-inner">
-                <canvas id="wallpaperCanvas" width="588" height="496" aria-label="라이브 배경화면 미리보기 (탭하면 파문 생성)"></canvas>
-                <div class="screen-overlay-clock">
-                  <div id="previewClock" class="clock-time">09:41</div>
-                  <div id="previewDate" class="clock-date">FoldFlow Live · 60fps</div>
-                </div>
-                <div id="hingeStatusPill" class="screen-hinge-pill">메인 펼침 6:5 · 180°</div>
-              </div>
+        <div class="viewport-stage">
+          <div id="deviceFrame" class="device-frame" data-form="unfold" data-mood-ui="light">
+            <div class="stage-clock-overlay" aria-hidden="true">
+              <div class="stage-clock-time">12:30</div>
+              <div class="stage-clock-date">토요일 · FoldFlow 3D</div>
             </div>
-          </div>
-
-          <div class="hinge-slider-box">
-            <div class="hinge-slider-top">
-              <label for="hingeSlider">폴드 힌지 펼침 각도 (탭: 파문)</label>
-              <span id="hingeAngleText" class="hinge-angle-value">180° (완전 펼침)</span>
-            </div>
-            <input id="hingeSlider" class="hinge-range" type="range" min="0" max="180" step="1" value="180" />
-            <div class="hinge-ticks">
-              <span>0° 커버</span>
-              <span>90° 플렉스</span>
-              <span>180° 메인 펼침</span>
-            </div>
-          </div>
-
-          <div class="selected-theme-bar">
-            <div class="selected-theme-head">
-              <div>
-                <h2 id="selectedThemeTitle" class="selected-theme-title">X-Ray 투명 기판 테어다운</h2>
-                <p id="selectedThemeDesc" class="selected-theme-desc">접힘은 다크 티타늄 회로, 펼치면 힌지 기어 회전·골드 PCB·코어 칩셋·네온 데이터 펄스가 전개</p>
-              </div>
-              <span id="selectedThemeBadge" class="tier-tag is-free">무료 즉시 적용</span>
-            </div>
-
-            <div class="custom-grid">
-              <div class="custom-row">
-                <span class="custom-label">애니메이션 속도</span>
-                <div class="chip-group" id="speedGroup">
-                  <button type="button" class="chip-btn" data-speed="slow">느리게</button>
-                  <button type="button" class="chip-btn is-active" data-speed="normal">보통</button>
-                  <button type="button" class="chip-btn" data-speed="dynamic">역동적</button>
-                </div>
-              </div>
-
-              <div class="custom-row">
-                <span class="custom-label">색감 포인트</span>
-                <div class="accent-swatches" id="accentGroup"></div>
-              </div>
-
-              <div class="custom-row">
-                <span class="custom-label">배터리 프레임</span>
-                <div class="chip-group" id="fpsGroup">
-                  <button type="button" class="chip-btn" data-fps="30">30fps 절전</button>
-                  <button type="button" class="chip-btn is-active" data-fps="60">60fps 부드럽게</button>
-                </div>
-              </div>
-            </div>
-
-            <button type="button" id="btnApplyWallpaper" class="cta-primary">
-              라이브 배경화면 바로 적용
-            </button>
-
-            <div class="cta-secondary-row">
-              <button type="button" id="btnExportCover" class="cta-secondary">
-                커버 HD 저장 (1080×2520)
-              </button>
-              <button type="button" id="btnExportUnfold" class="cta-secondary">
-                펼침 HD 저장 (2176×1812)
-              </button>
-            </div>
+            <canvas id="dioramaCanvas" width="920" height="796" aria-label="3D 아이소메트릭 디오라마 라이브 배경화면 미리보기"></canvas>
+            <div id="propPinsLayer" class="prop-pins-layer" hidden></div>
           </div>
         </div>
 
-        <!-- Right/Bottom: 16 Viral Live Themes Gallery -->
-        <div class="card">
-          <div class="section-head">
-            <h2 class="section-title">바이럴 듀얼 라이브 테마 16종</h2>
-            <span id="themeUnlockCount" class="section-sub">사용 가능 6 / 16종</span>
-          </div>
-          <div id="themeGrid" class="theme-grid"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 2: MY PHOTO DUAL HINGE STUDIO -->
-    <section id="tab-studio" class="tab-panel" role="tabpanel">
-      <div class="wallpaper-layout">
-        <div class="card sim-panel-sticky">
-          <div class="sim-header">
-            <div class="sim-toggle-group" role="group" aria-label="스튜디오 비율 전환">
-              <button type="button" id="btnStudioCover" class="sim-mode-btn">커버 9:21</button>
-              <button type="button" id="btnStudioUnfold" class="sim-mode-btn is-active">펼침 6:5</button>
-            </div>
-            <span class="local-safe-pill">🔒 100% 기기 내 로컬 처리</span>
-          </div>
-
-          <div class="sim-stage-wrap">
-            <div id="studioDeviceFrame" class="fold-device-frame" style="width: 294px; height: 248px;">
-              <div class="fold-screen-inner">
-                <canvas id="studioCanvas" width="588" height="496" aria-label="내 사진 듀얼 스튜디오 미리보기"></canvas>
-                <div id="studioStatusPill" class="screen-hinge-pill">내 사진 펼침 6:5 · 힌지 네온 글로우</div>
-              </div>
-            </div>
-          </div>
-
-          <div class="hinge-slider-box">
-            <div class="hinge-slider-top">
-              <label for="studioZoom">사진 확대 (Zoom)</label>
-              <span id="studioZoomVal" class="hinge-angle-value">100%</span>
-            </div>
-            <input id="studioZoom" class="hinge-range" type="range" min="100" max="200" step="2" value="100" />
-            <div class="hinge-slider-top" style="margin-top:8px;">
-              <label for="studioPanX">가로 위치 보정</label>
-              <span id="studioPanVal" class="hinge-angle-value">중앙</span>
-            </div>
-            <input id="studioPanX" class="hinge-range" type="range" min="-35" max="35" step="1" value="0" />
-          </div>
-
-          <div class="selected-theme-bar">
-            <div class="cta-secondary-row">
-              <button type="button" id="btnStudioExportCover" class="cta-primary" style="font-size:13px; padding:12px 10px;">
-                커버 HD 저장 (1080×2520)
-              </button>
-              <button type="button" id="btnStudioExportUnfold" class="cta-primary" style="font-size:13px; padding:12px 10px;">
-                펼침 HD 저장 (2176×1812)
-              </button>
-            </div>
-          </div>
+        <div class="hinge-control-row">
+          <label class="hinge-label" for="hingeSlider">북-오픈 힌지</label>
+          <input id="hingeSlider" class="hinge-slider" type="range" min="0" max="180" value="180" aria-label="폴드 힌지 펼침 각도" />
+          <span id="hingeReadout" class="hinge-readout">180°</span>
         </div>
 
-        <div class="card">
-          <div class="section-head">
-            <h2 class="section-title">내 사진 듀얼 힌지 스튜디오</h2>
-            <span class="section-sub">서버 전송 0 · 온디바이스 크롭</span>
+        <div class="active-edition-bar">
+          <div>
+            <h2 id="activeEditionTitle" class="edition-heading">햇살 말차 데스크 룸 · 오리지널</h2>
+            <p id="activeEditionSubtitle" class="edition-desc">오후 햇살이 드는 세이지 그린 아치 창문과 LP 턴테이블</p>
           </div>
-          <p class="studio-lead">
-            갤러리에서 내 사진을 고르면 폴드 커버(9:21)와 펼침(6:5) 비율에 맞춰 자동 크롭하고, 힌지 전용 오버레이 프레임을 입혀 초고화질 PNG로 바로 저장합니다.
-          </p>
-
-          <div class="upload-actions-grid">
-            <label class="upload-btn is-primary">
-              <span>📷 1장 자동 듀얼 크롭</span>
-              <input id="inputPhotoDual" type="file" accept="image/*" hidden />
-            </label>
-            <label class="upload-btn">
-              <span>📱 커버 사진만 변경</span>
-              <input id="inputPhotoCover" type="file" accept="image/*" hidden />
-            </label>
-            <label class="upload-btn">
-              <span>📖 펼침 사진만 변경</span>
-              <input id="inputPhotoUnfold" type="file" accept="image/*" hidden />
-            </label>
-          </div>
-
-          <div class="section-head" style="margin-top:14px;">
-            <h3 class="section-title">샘플 데모 즉시 체험</h3>
-            <span class="section-sub">업로드 없이 바로 테스트</span>
-          </div>
-          <div id="studioSampleGroup" class="chip-group" style="margin-bottom:14px;"></div>
-
-          <div class="section-head">
-            <h3 class="section-title">오버레이 프레임 4종</h3>
-            <span class="section-sub">실시간 합성</span>
-          </div>
-          <div id="studioFrameGrid" class="frame-grid"></div>
+          <span id="activeEditionBadge" class="badge badge-free">무료</span>
         </div>
-      </div>
-    </section>
 
-    <!-- TAB 3: GOOD LOCK ICON PACKS -->
-    <section id="tab-icons" class="tab-panel" role="tabpanel">
-      <div class="card">
+        <!-- 3 Time / Lighting Editions for Selected Master Room -->
+        <div id="moodPillsRow" class="mood-pills-row" role="group" aria-label="시간대 및 조명 에디션"></div>
+
+        <!-- Primary Action Bar -->
+        <div class="cta-grid">
+          <button id="applyLiveBtn" class="btn-primary" type="button">라이브 배경화면 적용</button>
+          <button id="saveCoverPngBtn" class="btn-secondary" type="button">커버 HD 저장</button>
+          <button id="saveUnfoldPngBtn" class="btn-secondary" type="button">펼침 4K 저장</button>
+        </div>
+      </article>
+
+      <!-- 4 Master 3D Diorama Rooms (Cozy Light & Dark Desk Tracks) -->
+      <article class="section-card">
         <div class="section-head">
-          <h2 class="section-title">굿락(Theme Park) 호환 오리지널 아이콘팩 6종</h2>
-          <span class="section-sub">각 36종 · 총 216개 512×512 PNG</span>
+          <div>
+            <h2 class="section-title">3D 디오라마 스튜디오 컬렉션</h2>
+            <p class="section-sub">4대 스튜디오 마스터 방 × 3가지 시간대 조명 = 총 12종</p>
+          </div>
+          <div class="track-filter-row" role="group" aria-label="트랙 필터">
+            <button class="filter-chip is-active" type="button" data-track="all">전체 4종</button>
+            <button class="filter-chip" type="button" data-track="cozy">Cozy Light</button>
+            <button class="filter-chip" type="button" data-track="dark">Dark Lounge</button>
+          </div>
+        </div>
+        <div id="roomsGrid" class="rooms-grid"></div>
+      </article>
+
+      <!-- Motion & Battery Settings -->
+      <article class="section-card">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">라이브 모션 &amp; 절전 설정</h2>
+            <p class="section-sub">실제 Android WallpaperService에 즉시 반영됩니다</p>
+          </div>
+        </div>
+        <div class="settings-strip">
+          <div class="setting-box">
+            <span class="setting-label">애니메이션 속도</span>
+            <div class="segment-group" id="speedGroup">
+              <button class="segment-btn" type="button" data-speed="calm">잔잔하게</button>
+              <button class="segment-btn is-active" type="button" data-speed="normal">보통</button>
+              <button class="segment-btn" type="button" data-speed="lively">생동감</button>
+            </div>
+          </div>
+          <div class="setting-box">
+            <span class="setting-label">배터리 프레임</span>
+            <div class="segment-group" id="fpsGroup">
+              <button class="segment-btn" type="button" data-fps="30">30fps 절전</button>
+              <button class="segment-btn is-active" type="button" data-fps="60">60fps 부드럽게</button>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ==================================================================
+         TAB 2: PROP TOUCH STUDIO (Good Lock Home Up Interactive Guide)
+         ================================================================== -->
+    <section id="tab-props" class="tab-panel" role="tabpanel">
+      <article class="section-card">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">방 속 소품 터치 폰꾸 스튜디오</h2>
+            <p id="propRoomSummary" class="section-sub">현재 선택 방: 햇살 말차 데스크 룸 · LP판이나 고양이를 탭해 앱을 여는 1분 홈업 폰꾸</p>
+          </div>
+          <button id="jumpToPinsBtn" class="icon-chip-btn" type="button">뷰어에서 핀 보기</button>
+        </div>
+
+        <div id="propCardsGrid" class="prop-list-grid"></div>
+
+        <div class="cta-grid">
+          <button id="downloadTransparentIconBtn" class="btn-primary" type="button">투명 아이콘 PNG 저장</button>
+          <button id="downloadGuideRingBtn" class="btn-secondary" type="button">위치 가이드링 PNG</button>
+          <button id="openGoodLockPropsBtn" class="btn-secondary" type="button">굿락·홈업 열기</button>
+        </div>
+      </article>
+
+      <article class="section-card">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">Good Lock 홈업(Home Up) 3단계 적용 가이드</h2>
+            <p class="section-sub">비공식 호환 가이드 · 별도 루팅 없이 1분 완성</p>
+          </div>
+        </div>
+        <div class="guide-steps">
+          <div class="guide-step">
+            <span class="step-num">1</span>
+            <h3 class="step-title">배경 &amp; 투명 아이콘 저장</h3>
+            <p class="step-text">3D 디오라마 배경화면을 적용한 뒤, 위 버튼으로 [투명 아이콘 PNG]를 갤러리에 저장하세요.</p>
+          </div>
+          <div class="guide-step">
+            <span class="step-num">2</span>
+            <h3 class="step-title">테마파크에서 아이콘 교체</h3>
+            <p class="step-text">Good Lock → Theme Park → 아이콘 탭에서 음악·날씨 등 원하는 앱 아이콘을 투명 PNG로 변경합니다.</p>
+          </div>
+          <div class="guide-step">
+            <span class="step-num">3</span>
+            <h3 class="step-title">홈업 DIY 홈 자유 배치</h3>
+            <p class="step-text">Good Lock → Home Up → DIY Home을 켜고 투명 앱 아이콘을 LP 턴테이블·고양이·모니터 위에 정확히 얹으면 완성!</p>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ==================================================================
+         TAB 3: 2026 STUDIO ICON PACKS (4 Packs × 36 Icons = 144 Vector PNGs)
+         ================================================================== -->
+    <section id="tab-icons" class="tab-panel" role="tabpanel">
+      <article class="section-card">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">2026 스튜디오 아이콘팩 4종 (144개)</h2>
+            <p class="section-sub">3D 디오라마 방과 톤앤매너를 맞춘 512×512 자체 기하학 벡터</p>
+          </div>
         </div>
 
         <div id="packSelectorGrid" class="pack-selector-grid"></div>
 
-        <div class="pack-action-bar">
-          <div class="selected-theme-head">
-            <div>
-              <h3 id="selectedPackTitle" class="selected-theme-title">네온 글래스 (36종)</h3>
-              <p id="selectedPackDesc" class="selected-theme-desc">개별 아이콘을 탭하면 512×512 PNG가 즉시 저장됩니다.</p>
-            </div>
-            <span id="selectedPackBadge" class="tier-tag is-free">무료 팩</span>
-          </div>
-
-          <button type="button" id="btnExportPack" class="cta-primary">
-            36종 아이콘팩 갤러리 일괄 저장
-          </button>
-
-          <div class="cta-secondary-row">
-            <button type="button" id="btnOpenThemePark" class="cta-secondary">
-              Theme Park · Good Lock 열기
-            </button>
-            <button type="button" id="btnOpenGuideModal" class="cta-secondary">
-              3단계 적용 가이드 보기
-            </button>
-          </div>
-          <div id="exportProgress" class="export-progress" aria-live="polite"></div>
+        <div class="cta-grid">
+          <button id="exportPackAllBtn" class="btn-primary" type="button">36종 아이콘 일괄 저장</button>
+          <button id="matchRoomPackBtn" class="btn-secondary" type="button">현재 방 깔맞춤 선택</button>
+          <button id="openThemeParkBtn" class="btn-secondary" type="button">테마파크 열기</button>
         </div>
 
-        <div class="section-head">
-          <h3 class="section-title">36종 오리지널 벡터 아이콘 미리보기</h3>
-          <span class="section-sub">탭하여 개별 PNG 저장</span>
-        </div>
-        <div id="iconGrid" class="icon-grid"></div>
-      </div>
+        <p id="activePackHint" class="section-sub" style="margin-top:10px;">아이콘을 탭하면 512×512 고해상도 PNG로 즉시 저장됩니다.</p>
+        <div id="iconsGrid" class="icons-grid"></div>
+      </article>
     </section>
 
-    <!-- TAB 4: GUIDE & INFO -->
-    <section id="tab-guide" class="tab-panel" role="tabpanel">
-      <div class="card">
+    <!-- ==================================================================
+         TAB 4: MY PHOTO DUAL HINGE STUDIO (100% On-Device Local Processing)
+         ================================================================== -->
+    <section id="tab-photo" class="tab-panel" role="tabpanel">
+      <article class="section-card">
         <div class="section-head">
-          <h2 class="section-title">Good Lock (Theme Park) 3단계 적용 가이드</h2>
-          <span class="section-sub">권한 팝업 없는 깔끔한 MediaStore 저장</span>
+          <div>
+            <h2 class="section-title">내 사진 듀얼 힌지 스튜디오</h2>
+            <p class="section-sub">100% 내 기기 내부 로컬 합성 (서버 전송 0건) · 커버 9:21 &amp; 펼침 6:5 자동 크롭</p>
+          </div>
         </div>
 
-        <div class="guide-steps">
-          <article class="guide-step">
-            <div class="step-num">1</div>
-            <div class="step-body">
-              <h3>FoldFlow 아이콘팩 내보내기</h3>
-              <p>원하는 스타일 팩을 선택한 뒤 <strong>[36종 아이콘팩 갤러리 일괄 저장]</strong>을 누르면 기기의 <code>Pictures/FoldFlow/팩이름/</code> 폴더에 512×512 PNG 36종이 자동 저장됩니다.</p>
-            </div>
-          </article>
-          <article class="guide-step">
-            <div class="step-num">2</div>
-            <div class="step-body">
-              <h3>Theme Park &gt; 아이콘 탭 이동</h3>
-              <p><strong>[Theme Park · Good Lock 열기]</strong> 버튼으로 이동한 뒤, 하단 <strong>아이콘(Icon) → 새로 만들기</strong>를 눌러 아이콘 편집 화면을 엽니다.</p>
-            </div>
-          </article>
-          <article class="guide-step">
-            <div class="step-num">3</div>
-            <div class="step-body">
-              <h3>FoldFlow 폴더에서 1초 일괄 적용</h3>
-              <p>원하는 앱 아이콘을 선택하고 갤러리의 <code>FoldFlow</code> 폴더에서 매칭 아이콘을 고른 뒤 우측 상단 저장 → 적용을 누르면 커버·메인 화면 모두 통일된 테마가 완성됩니다.</p>
-            </div>
-          </article>
+        <div class="photo-preview-pair">
+          <div class="photo-box">
+            <div class="photo-box-label">커버 스크린 (9:21)</div>
+            <canvas id="photoCoverCanvas" width="270" height="630" aria-label="내 사진 커버 미리보기"></canvas>
+          </div>
+          <div class="photo-box">
+            <div class="photo-box-label">펼침 메인 스크린 (6:5)</div>
+            <canvas id="photoUnfoldCanvas" width="544" height="453" aria-label="내 사진 펼침 미리보기"></canvas>
+          </div>
         </div>
 
-        <div class="info-box">
-          <strong>폴드 듀얼 스크린 라이브 배경화면 &amp; 터치 파문 배터리 최적화 팁</strong>
-          FoldFlow의 네이티브 Android <code>WallpaperService</code>는 홈 화면이 보이지 않거나 화면이 꺼질 때 렌더링 루프를 즉시 정지합니다.
-          배터리 절약을 원하시면 <strong>30fps 절전 모드</strong>를 선택해 주세요. 커버(9:21)에서 메인(6:5)으로 펼칠 때 0.9초 탄성 <strong>Unfold Bloom</strong>과 터치 파문이 자동으로 동작합니다.
+        <div id="frameSelectorRow" class="frame-selector-row"></div>
+
+        <div class="photo-actions-row">
+          <label class="file-btn">사진 1장 자동 듀얼 크롭<input id="photoSingleInput" type="file" accept="image/*" /></label>
+          <label class="file-btn">커버 사진 따로 선택<input id="photoCoverInput" type="file" accept="image/*" /></label>
+          <label class="file-btn">펼침 사진 따로 선택<input id="photoUnfoldInput" type="file" accept="image/*" /></label>
+          <button id="sampleWarmBtn" class="btn-secondary" type="button">샘플: 햇살 아틀리에</button>
+          <button id="sampleDarkBtn" class="btn-secondary" type="button">샘플: 미드나잇 아치</button>
         </div>
 
-        <div class="info-box">
-          <strong>100% 무료 + 선택형 보상형 광고 영구 해제 안내</strong>
-          X-Ray 투명 기판·사이버 콕핏 게이트·한국 자개·레트로 픽셀·네온 잉어·오로라(무료 6종) 및 무료 아이콘팩 2종, 내 사진 듀얼 스튜디오는 설치 즉시 제한 없이 이용 가능합니다.
-          PRO 테마 10종과 PRO 아이콘팩 4종은 Android 앱에서 보상형 광고 1편 시청 시 별도 결제 없이 영구 잠금 해제됩니다.
+        <div class="cta-grid" style="margin-top:14px;">
+          <button id="savePhotoUnfoldBtn" class="btn-primary" type="button">펼침 HD PNG 저장</button>
+          <button id="savePhotoCoverBtn" class="btn-secondary" type="button">커버 HD PNG 저장</button>
+          <button id="resetPhotoBtn" class="btn-secondary" type="button">기본 샘플 초기화</button>
         </div>
-
-        <div class="cta-secondary-row">
-          <button type="button" id="btnGuideOpenTP" class="cta-secondary">Theme Park 바로 실행</button>
-          <button type="button" id="btnResetUnlocks" class="cta-secondary">체험 잠금 상태 초기화</button>
-        </div>
-      </div>
+      </article>
     </section>
 
-    <footer class="app-footer">
-      <div>
-        <strong>불편해서만듦 (MadeByMeKr)</strong> · 본 앱은 Galaxy Z Fold / Good Lock Theme Park와 호환되는 <strong>비공식 독립 맞춤 설정 유틸리티</strong>이며, 삼성전자 및 제3자 브랜드·캐릭터 IP와 공식 제휴 관계가 아닙니다. 모든 라이브 아트와 216종 아이콘은 100% 자체 제작 오리지널 그래픽입니다.
-      </div>
+    <footer class="studio-footer">
+      <div>FoldFlow v3.0은 Galaxy Z Fold · Android · Good Lock Home Up / Theme Park와 호환되는 비공식 독립 유틸리티이며, 삼성전자 및 제3자 브랜드와 공식 제휴 관계가 아닙니다.</div>
       <div class="footer-links">
-        <span>문의: <a href="mailto:awdfth170915@gmail.com">awdfth170915@gmail.com</a></span>
-        <span>
-          <a href="./privacy.html">개인정보처리방침</a> ·
-          <a href="./terms.html">이용약관</a>
-        </span>
+        <span>© 불편해서만듦 (MadeByMeKr)</span>
+        <a href="./privacy.html">개인정보처리방침</a>
+        <a href="./terms.html">이용약관</a>
+        <a href="mailto:awdfth170915@gmail.com">awdfth170915@gmail.com</a>
       </div>
     </footer>
   </div>
 
-  <!-- Modal -->
-  <div id="appModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-    <div class="modal-card">
-      <h3 id="modalTitle" class="modal-title">안내</h3>
-      <div id="modalBody" class="modal-body"></div>
+  <!-- Rewarded Ad Unlock Modal -->
+  <div id="unlockModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="unlockModalTitle">
+    <div class="modal-sheet">
+      <h3 id="unlockModalTitle" class="modal-title">프리미엄 에디션 영구 잠금 해제</h3>
+      <p id="unlockModalDesc" class="modal-desc">짧은 보상형 광고 1편을 시청하면 이 에디션을 현재 기기에서 평생 무료로 사용할 수 있습니다. 유료 결제나 구독은 전혀 없습니다.</p>
       <div class="modal-actions">
-        <button type="button" id="modalSecondaryBtn" class="cta-secondary" style="display:none; padding: 9px 14px;">닫기</button>
-        <button type="button" id="modalPrimaryBtn" class="cta-primary" style="width:auto; padding: 9px 18px;">확인</button>
+        <button id="unlockCancelBtn" class="btn-secondary" type="button">닫기</button>
+        <button id="unlockConfirmBtn" class="btn-primary" type="button">광고 보고 무료 해제</button>
       </div>
     </div>
   </div>
@@ -345,10 +268,10 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="./admobClient.js"></script>
-  <script src="./js/themes.js"></script>
+  <script src="./js/dioramaCatalog.js"></script>
+  <script src="./js/dioramaRenderer.js"></script>
+  <script src="./js/iconStudio.js"></script>
   <script src="./js/photoStudio.js"></script>
-  <script src="./js/iconpacks.js"></script>
-  <script src="./js/nativeBridge.js"></script>
   <script src="./js/app.js"></script>
 </body>
 </html>

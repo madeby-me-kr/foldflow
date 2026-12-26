@@ -1,379 +1,207 @@
 /**
- * FoldFlow v2.0 「내 사진 듀얼 힌지 스튜디오 (My Photo Dual Studio)」
- * - 100% 온디바이스 로컬 처리 (서버 전송 0건)
- * - 커버/펼침 개별 사진 또는 1장 자동 듀얼 크롭(9:21 & 6:5)
- * - 4종 시그니처 오버레이 프레임(힌지 네온 글로우 / 사이버 HUD / 자개 테두리 / 미니멀 시계)
- * - 내장 샘플 데모 3종 + 원클릭 HD PNG 저장(커버 1080x2520 / 펼침 2176x1812)
+ * FoldFlow v3.0 — 내 사진 듀얼 힌지 스튜디오 (100% 온디바이스 로컬 처리)
+ * - 서버 업로드 0건, 이용자 기기 Canvas 메모리에서만 크롭/프레임 합성
+ * - 2026 스튜디오 4종 프레임: 매거진 크림, 프로스트 글래스 HUD, 북-폴드 스파인 글로우, 미니멀 타임스탬프
  */
 (function (root) {
   'use strict';
 
-  var OVERLAY_FRAMES = [
-    { id: 'hinge_neon', name: '힌지 네온 글로우', desc: '중앙 접힘선을 따라 빛나는 시안·바이올렛 네온 아우라' },
-    { id: 'cyber_hud', name: '사이버 HUD', desc: '모서리 테크니컬 브래킷과 힌지 텔레메트리 눈금' },
-    { id: 'najeon_border', name: '자개 테두리', desc: '전통 흑칠·오색 자개 펄 장식과 단아한 모서리 문양' },
-    { id: 'minimal_clock', name: '미니멀 시계', desc: '감각적인 타이포 시계·날짜 워터마크 레이아웃' }
+  var FRAMES = [
+    { id: 'editorial_cream', name: '매거진 크림', desc: '성수 쇼룸 화보 매트 보더' },
+    { id: 'frosted_glass', name: '프로스트 글래스', desc: '2026 반투명 유리 시계 HUD' },
+    { id: 'hinge_shadow', name: '북-폴드 스파인', desc: '중앙 접힘선 입체 음영' },
+    { id: 'minimal_clean', name: '미니멀 클린', desc: '여백 없는 미니멀 타임스탬프' }
   ];
 
-  var SAMPLE_DEMOS = [
-    { id: 'neon_seoul', name: '샘플 1 · 네온 야경' },
-    { id: 'moon_hanok', name: '샘플 2 · 달빛 산수' },
-    { id: 'aurora_peak', name: '샘플 3 · 오로라 설산' }
-  ];
-
-  function createProceduralSampleCanvas(sampleId) {
+  function createStudioSampleCanvas(kind) {
     var c = document.createElement('canvas');
-    c.width = 1440;
-    c.height = 1440;
+    c.width = 1200;
+    c.height = 1200;
     var ctx = c.getContext('2d');
-    var w = c.width;
-    var h = c.height;
 
-    if (sampleId === 'moon_hanok') {
-      var bg = ctx.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, '#0B1026');
-      bg.addColorStop(0.55, '#1D294D');
-      bg.addColorStop(1, '#090B14');
+    if (kind === 'dark_arch') {
+      var bg = ctx.createLinearGradient(0, 0, 1200, 1200);
+      bg.addColorStop(0, '#14171D');
+      bg.addColorStop(0.5, '#1F242D');
+      bg.addColorStop(1, '#0C0E12');
       ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, w, h);
+      ctx.fillRect(0, 0, 1200, 1200);
 
-      var moon = ctx.createRadialGradient(w * 0.5, h * 0.34, 20, w * 0.5, h * 0.34, 340);
-      moon.addColorStop(0, '#FFFBEB');
-      moon.addColorStop(0.32, 'rgba(253,230,138,0.65)');
-      moon.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = moon;
-      ctx.beginPath();
-      ctx.arc(w * 0.5, h * 0.34, 340, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#FEF9C3';
-      ctx.beginPath();
-      ctx.arc(w * 0.5, h * 0.34, 118, 0, Math.PI * 2);
-      ctx.fill();
+      // 따뜻한 건축 아치 실루엣
+      var glow = ctx.createRadialGradient(600, 560, 40, 600, 560, 520);
+      glow.addColorStop(0, 'rgba(224, 174, 118, 0.42)');
+      glow.addColorStop(0.6, 'rgba(134, 96, 62, 0.14)');
+      glow.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, 1200, 1200);
 
-      // Layered ink-wash mountain ridges
-      var layers = [
-        { y: 0.62, amp: 95, col: '#131C38' },
-        { y: 0.72, amp: 80, col: '#0C1326' },
-        { y: 0.83, amp: 55, col: '#060914' }
-      ];
-      layers.forEach(function (ly, idx) {
-        ctx.fillStyle = ly.col;
-        ctx.beginPath();
-        ctx.moveTo(0, h);
-        for (var x = 0; x <= w; x += 24) {
-          var nx = x / w;
-          var py = h * ly.y - Math.sin(nx * Math.PI * (2.2 + idx * 0.7) + idx) * ly.amp - Math.cos(nx * 9 + idx) * 28;
-          ctx.lineTo(x, py);
-        }
-        ctx.lineTo(w, h);
-        ctx.closePath();
-        ctx.fill();
-      });
-
-      // Traditional tiled pavilion roof silhouette
-      ctx.fillStyle = '#04060D';
+      ctx.strokeStyle = 'rgba(242, 214, 178, 0.28)';
+      ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.moveTo(w * 0.28, h * 0.74);
-      ctx.quadraticCurveTo(w * 0.5, h * 0.61, w * 0.72, h * 0.74);
-      ctx.lineTo(w * 0.66, h * 0.77);
-      ctx.lineTo(w * 0.34, h * 0.77);
+      ctx.arc(600, 560, 310, Math.PI, 0, false);
+      ctx.lineTo(910, 1020);
+      ctx.lineTo(290, 1020);
       ctx.closePath();
-      ctx.fill();
-      ctx.fillRect(w * 0.38, h * 0.76, w * 0.24, h * 0.14);
-      ctx.fillStyle = 'rgba(253, 224, 71, 0.75)';
-      ctx.fillRect(w * 0.45, h * 0.80, w * 0.10, h * 0.06);
-    } else if (sampleId === 'aurora_peak') {
-      var bg2 = ctx.createLinearGradient(0, 0, w, h);
-      bg2.addColorStop(0, '#040B1A');
-      bg2.addColorStop(0.6, '#0A253A');
-      bg2.addColorStop(1, '#040812');
-      ctx.fillStyle = bg2;
-      ctx.fillRect(0, 0, w, h);
+      ctx.stroke();
 
-      // Aurora ribbons
-      for (var r = 0; r < 3; r++) {
-        var g = ctx.createLinearGradient(0, h * 0.1, w, h * 0.58);
-        g.addColorStop(0, 'rgba(16,185,129,0.52)');
-        g.addColorStop(0.5, 'rgba(34,211,238,0.45)');
-        g.addColorStop(1, 'rgba(168,85,247,0.38)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.moveTo(0, h * (0.48 + r * 0.05));
-        for (var x2 = 0; x2 <= w; x2 += 30) {
-          var nx2 = x2 / w;
-          var y2 = h * (0.24 + r * 0.07) + Math.sin(nx2 * 6 + r * 1.4) * 95;
-          ctx.lineTo(x2, y2);
-        }
-        ctx.lineTo(w, h * 0.65);
-        ctx.lineTo(0, h * 0.65);
-        ctx.closePath();
-        ctx.fill();
-      }
-      // Snow-capped twin peaks
-      ctx.fillStyle = '#091122';
-      ctx.beginPath();
-      ctx.moveTo(0, h);
-      ctx.lineTo(0, h * 0.72);
-      ctx.lineTo(w * 0.30, h * 0.46);
-      ctx.lineTo(w * 0.52, h * 0.66);
-      ctx.lineTo(w * 0.74, h * 0.42);
-      ctx.lineTo(w, h * 0.68);
-      ctx.lineTo(w, h);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = 'rgba(224,242,254,0.85)';
-      ctx.beginPath();
-      ctx.moveTo(w * 0.30, h * 0.46);
-      ctx.lineTo(w * 0.24, h * 0.54);
-      ctx.lineTo(w * 0.30, h * 0.52);
-      ctx.lineTo(w * 0.36, h * 0.55);
-      ctx.closePath();
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(w * 0.74, h * 0.42);
-      ctx.lineTo(w * 0.67, h * 0.51);
-      ctx.lineTo(w * 0.74, h * 0.49);
-      ctx.lineTo(w * 0.81, h * 0.52);
-      ctx.closePath();
-      ctx.fill();
-    } else {
-      // neon_seoul default
-      var bg3 = ctx.createLinearGradient(0, 0, w, h);
-      bg3.addColorStop(0, '#09071C');
-      bg3.addColorStop(0.5, '#1A1038');
-      bg3.addColorStop(1, '#070B18');
-      ctx.fillStyle = bg3;
-      ctx.fillRect(0, 0, w, h);
-
-      // Glowing sunset nebula & city bokeh
-      var orb1 = ctx.createRadialGradient(w * 0.32, h * 0.36, 10, w * 0.32, h * 0.36, 420);
-      orb1.addColorStop(0, 'rgba(236,72,153,0.65)');
-      orb1.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = orb1;
-      ctx.fillRect(0, 0, w, h);
-
-      var orb2 = ctx.createRadialGradient(w * 0.70, h * 0.42, 10, w * 0.70, h * 0.42, 440);
-      orb2.addColorStop(0, 'rgba(34,211,238,0.62)');
-      orb2.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = orb2;
-      ctx.fillRect(0, 0, w, h);
-
-      // Skyline towers + glowing neon windows
-      for (var tIdx = 0; tIdx < 16; tIdx++) {
-        var tw = w / 16 + 4;
-        var tx = tIdx * (w / 16);
-        var th = h * (0.28 + ((tIdx * 19) % 11) * 0.036);
-        ctx.fillStyle = '#070A16';
-        ctx.fillRect(tx, h - th, tw, th);
-        for (var wy = h - th + 24; wy < h - 40; wy += 36) {
-          for (var wx = tx + 14; wx < tx + tw - 18; wx += 22) {
-            if ((tIdx * 5 + wy) % 3 !== 0) {
-              ctx.fillStyle = (tIdx + wy) % 2 === 0 ? 'rgba(56,189,248,0.65)' : 'rgba(251,113,133,0.6)';
-              ctx.fillRect(wx, wy, 10, 16);
-            }
-          }
-        }
-      }
-      // Horizon bridge light streak
-      var bridge = ctx.createLinearGradient(0, h * 0.78, w, h * 0.78);
-      bridge.addColorStop(0, 'rgba(244,114,182,0.1)');
-      bridge.addColorStop(0.5, 'rgba(34,211,238,0.9)');
-      bridge.addColorStop(1, 'rgba(250,204,21,0.2)');
-      ctx.fillStyle = bridge;
-      ctx.fillRect(0, h * 0.78, w, 10);
+      ctx.fillStyle = 'rgba(248, 238, 224, 0.72)';
+      ctx.font = '600 44px -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('MIDNIGHT STUDIO SAMPLE', 600, 580);
+      return c;
     }
 
-    // Subtle stars across top half
-    for (var s = 0; s < 40; s++) {
-      var sx = (((s * 137) % 1000) / 1000) * w;
-      var sy = (((s * 293) % 520) / 1000) * h;
-      ctx.fillStyle = 'rgba(255,255,255,0.65)';
-      ctx.beginPath();
-      ctx.arc(sx, sy, s % 4 === 0 ? 3.2 : 1.8, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    // warm_gallery — 따뜻한 햇살 아틀리에 샘플
+    var bg2 = ctx.createLinearGradient(0, 0, 1200, 1200);
+    bg2.addColorStop(0, '#F5ECE0');
+    bg2.addColorStop(0.55, '#E9DAC4');
+    bg2.addColorStop(1, '#D9C5A8');
+    ctx.fillStyle = bg2;
+    ctx.fillRect(0, 0, 1200, 1200);
+
+    var sun = ctx.createRadialGradient(840, 320, 30, 840, 320, 620);
+    sun.addColorStop(0, 'rgba(255, 250, 236, 0.85)');
+    sun.addColorStop(0.5, 'rgba(244, 214, 168, 0.28)');
+    sun.addColorStop(1, 'rgba(244, 214, 168, 0)');
+    ctx.fillStyle = sun;
+    ctx.fillRect(0, 0, 1200, 1200);
+
+    // 부드러운 세라믹 보태니컬 실루엣
+    ctx.fillStyle = '#8EA382';
+    ctx.beginPath();
+    ctx.ellipse(520, 680, 160, 210, -0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#D49A72';
+    ctx.beginPath();
+    ctx.arc(700, 600, 145, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FFF9EF';
+    ctx.beginPath();
+    ctx.roundRect(410, 760, 380, 210, 48);
+    ctx.fill();
+
+    ctx.fillStyle = '#4A4138';
+    ctx.font = '600 38px -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('SUNLIT ATELIER SAMPLE', 600, 882);
     return c;
   }
 
-  function drawCoverFittedImage(ctx, img, w, h, zoom, offsetXNorm) {
-    if (!img || !img.width || !img.height) return;
-    var z = Math.max(1, Math.min(2.2, Number(zoom || 1)));
-    var ox = Math.max(-0.4, Math.min(0.4, Number(offsetXNorm || 0)));
-    var scale = Math.max(w / img.width, h / img.height) * z;
-    var dw = img.width * scale;
-    var dh = img.height * scale;
-    var dx = (w - dw) * 0.5 + ox * w;
-    var dy = (h - dh) * 0.5;
-    ctx.drawImage(img, dx, dy, dw, dh);
+  function drawCoverFit(ctx, source, x, y, w, h) {
+    var sw = source.naturalWidth || source.width;
+    var sh = source.naturalHeight || source.height;
+    if (!sw || !sh) return;
+    var scale = Math.max(w / sw, h / sh);
+    var dw = sw * scale;
+    var dh = sh * scale;
+    ctx.drawImage(source, x + (w - dw) * 0.5, y + (h - dh) * 0.5, dw, dh);
   }
 
-  function drawOverlayFrame(ctx, w, h, frameId, mode) {
-    var minS = Math.min(w, h);
-    var cx = w * 0.5;
+  function drawFrameOverlay(ctx, w, h, frameId, isCover) {
     ctx.save();
+    var minDim = Math.min(w, h);
 
-    if (frameId === 'hinge_neon') {
-      // Outer subtle neon rim
-      var pad = minS * 0.035;
-      var rimGrad = ctx.createLinearGradient(0, 0, w, h);
-      rimGrad.addColorStop(0, '#22D3EE');
-      rimGrad.addColorStop(0.5, '#A855F7');
-      rimGrad.addColorStop(1, '#F472B6');
-      ctx.strokeStyle = rimGrad;
-      ctx.lineWidth = Math.max(3, minS * 0.011);
-      ctx.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
+    if (frameId === 'editorial_cream') {
+      var border = Math.round(minDim * 0.055);
+      var bot = Math.round(minDim * 0.115);
+      ctx.fillStyle = '#F7F1E6';
+      ctx.fillRect(0, 0, w, border);
+      ctx.fillRect(0, 0, border, h);
+      ctx.fillRect(w - border, 0, border, h);
+      ctx.fillRect(0, h - bot, w, bot);
 
-      // Central hinge energy aura beam (vivid on unfold)
-      var beamW = minS * (mode === 'unfold' ? 0.09 : 0.045);
-      var beam = ctx.createLinearGradient(cx - beamW, 0, cx + beamW, 0);
-      beam.addColorStop(0, 'rgba(34,211,238,0)');
-      beam.addColorStop(0.46, 'rgba(34,211,238,0.48)');
-      beam.addColorStop(0.5, 'rgba(255,255,255,0.92)');
-      beam.addColorStop(0.54, 'rgba(168,85,247,0.48)');
-      beam.addColorStop(1, 'rgba(168,85,247,0)');
-      ctx.globalCompositeOperation = 'screen';
-      ctx.fillStyle = beam;
-      ctx.fillRect(cx - beamW, pad, beamW * 2, h - pad * 2);
-    } else if (frameId === 'cyber_hud') {
-      var p = minS * 0.045;
-      var corner = minS * 0.085;
-      ctx.strokeStyle = '#00E5FF';
-      ctx.lineWidth = Math.max(2.5, minS * 0.0085);
-      ctx.lineCap = 'square';
-      // 4 tactical brackets
-      var pts = [
-        [p, p + corner, p, p, p + corner, p],
-        [w - p - corner, p, w - p, p, w - p, p + corner],
-        [p, h - p - corner, p, h - p, p + corner, h - p],
-        [w - p - corner, h - p, w - p, h - p, w - p, h - p - corner]
-      ];
-      pts.forEach(function (q) {
-        ctx.beginPath();
-        ctx.moveTo(q[0], q[1]);
-        ctx.lineTo(q[2], q[3]);
-        ctx.lineTo(q[4], q[5]);
-        ctx.stroke();
-      });
-      // Center hinge telemetry ruler ticks
-      ctx.strokeStyle = 'rgba(0, 229, 255, 0.55)';
-      ctx.lineWidth = Math.max(1.5, minS * 0.0035);
-      for (var y = h * 0.16; y <= h * 0.84; y += minS * 0.048) {
-        var len = (Math.round(y) % 2 === 0) ? minS * 0.03 : minS * 0.015;
-        ctx.beginPath();
-        ctx.moveTo(cx - len, y);
-        ctx.lineTo(cx + len, y);
-        ctx.stroke();
-      }
-      ctx.fillStyle = 'rgba(6, 12, 24, 0.72)';
-      ctx.fillRect(cx - minS * 0.22, h - p - minS * 0.075, minS * 0.44, minS * 0.055);
-      ctx.fillStyle = '#7DD3FC';
-      ctx.font = '800 ' + Math.round(minS * 0.025) + 'px sans-serif';
+      ctx.strokeStyle = 'rgba(35, 31, 27, 0.14)';
+      ctx.lineWidth = Math.max(1, minDim * 0.0025);
+      ctx.strokeRect(border, border, w - border * 2, h - border - bot);
+
+      ctx.fillStyle = '#3B342D';
+      ctx.font = '600 ' + Math.round(minDim * 0.028) + 'px -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(isCover ? 'FOLDFLOW STUDIO · COVER EDITION' : 'FOLDFLOW STUDIO · DUAL UNFOLD EDITION', w * 0.5, h - bot * 0.42);
+    } else if (frameId === 'frosted_glass') {
+      var pad = Math.round(minDim * 0.045);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+      ctx.lineWidth = Math.max(2, minDim * 0.004);
+      ctx.beginPath();
+      ctx.roundRect(pad, pad, w - pad * 2, h - pad * 2, minDim * 0.055);
+      ctx.stroke();
+
+      // 상단 프로스트 글래스 시계 필
+      var pillW = Math.round(w * (isCover ? 0.62 : 0.34));
+      var pillH = Math.round(minDim * 0.11);
+      var pillX = (w - pillW) * 0.5;
+      var pillY = pad + Math.round(minDim * 0.06);
+      ctx.fillStyle = 'rgba(20, 22, 26, 0.36)';
+      ctx.beginPath();
+      ctx.roundRect(pillX, pillY, pillW, pillH, pillH * 0.5);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.38)';
+      ctx.lineWidth = Math.max(1.5, minDim * 0.0025);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+      ctx.font = '700 ' + Math.round(pillH * 0.48) + 'px -apple-system, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(mode === 'cover' ? 'DUAL HUD · COVER 9:21' : 'DUAL HUD · UNFOLD 6:5', cx, h - p - minS * 0.047);
-    } else if (frameId === 'najeon_border') {
-      var np = minS * 0.04;
-      var inner = minS * 0.064;
-      var pearl = ctx.createLinearGradient(0, 0, w, h);
-      pearl.addColorStop(0, '#2DD4BF');
-      pearl.addColorStop(0.35, '#C084FC');
-      pearl.addColorStop(0.7, '#F9A8D4');
-      pearl.addColorStop(1, '#FDE68A');
-
-      ctx.strokeStyle = pearl;
-      ctx.lineWidth = Math.max(3, minS * 0.011);
-      ctx.strokeRect(np, np, w - np * 2, h - np * 2);
-      ctx.lineWidth = Math.max(1.5, minS * 0.004);
-      ctx.strokeRect(inner, inner, w - inner * 2, h - inner * 2);
-
-      // Corner pearl flower inlays
-      var inlays = [
-        [inner, inner],
-        [w - inner, inner],
-        [inner, h - inner],
-        [w - inner, h - inner]
-      ];
-      inlays.forEach(function (pt) {
-        ctx.fillStyle = pearl;
-        ctx.beginPath();
-        ctx.arc(pt[0], pt[1], minS * 0.022, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#070812';
-        ctx.beginPath();
-        ctx.arc(pt[0], pt[1], minS * 0.009, 0, Math.PI * 2);
-        ctx.fill();
-      });
-    } else if (frameId === 'minimal_clock') {
-      // Soft top vignette for clock legibility
-      var topV = ctx.createLinearGradient(0, 0, 0, h * 0.34);
-      topV.addColorStop(0, 'rgba(3, 7, 18, 0.72)');
-      topV.addColorStop(1, 'rgba(3, 7, 18, 0)');
-      ctx.fillStyle = topV;
-      ctx.fillRect(0, 0, w, h * 0.34);
-
-      var now = new Date();
-      var hh = String(now.getHours()).padStart(2, '0');
-      var mm = String(now.getMinutes()).padStart(2, '0');
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText('12:30', w * 0.5, pillY + pillH * 0.52);
+    } else if (frameId === 'hinge_shadow') {
+      var spineW = Math.max(24, w * 0.075);
+      var grad = ctx.createLinearGradient(w * 0.5 - spineW, 0, w * 0.5 + spineW, 0);
+      grad.addColorStop(0, 'rgba(0,0,0,0)');
+      grad.addColorStop(0.45, 'rgba(0,0,0,0.28)');
+      grad.addColorStop(0.5, 'rgba(0,0,0,0.44)');
+      grad.addColorStop(0.55, 'rgba(255,250,240,0.22)');
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(w * 0.5 - spineW, 0, spineW * 2, h);
+    } else {
+      // minimal_clean
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.32)';
+      ctx.shadowBlur = minDim * 0.025;
+      ctx.font = '300 ' + Math.round(minDim * 0.072) + 'px -apple-system, sans-serif';
       ctx.textAlign = 'center';
-      ctx.textBaseline = 'top';
-      ctx.font = '900 ' + Math.round(minS * 0.145) + 'px sans-serif';
-      ctx.fillText(hh + ':' + mm, cx, h * 0.085);
-
-      ctx.fillStyle = 'rgba(226,232,240,0.88)';
-      ctx.font = '700 ' + Math.round(minS * 0.036) + 'px sans-serif';
-      ctx.fillText('FOLDFLOW DUAL STUDIO', cx, h * 0.085 + minS * 0.155);
+      ctx.fillText('12:30', w * 0.5, h * 0.16);
     }
 
     ctx.restore();
   }
 
-  function renderStudioPreview(canvas, opts) {
-    opts = opts || {};
-    var mode = opts.mode === 'cover' ? 'cover' : 'unfold';
+  function renderPhotoComposition(canvas, source, frameId, mode) {
+    var isCover = mode === 'cover';
     var w = canvas.width;
     var h = canvas.height;
     var ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = '#050814';
-    ctx.fillRect(0, 0, w, h);
-
-    if (opts.image) {
-      drawCoverFittedImage(ctx, opts.image, w, h, opts.zoom || 1, opts.offsetX || 0);
+    if (source) {
+      drawCoverFit(ctx, source, 0, 0, w, h);
+    } else {
+      var fallback = createStudioSampleCanvas('warm_gallery');
+      drawCoverFit(ctx, fallback, 0, 0, w, h);
     }
-    drawOverlayFrame(ctx, w, h, opts.frameId || 'hinge_neon', mode);
+    drawFrameOverlay(ctx, w, h, frameId || 'editorial_cream', isCover);
+    return canvas;
   }
 
-  function exportStudioHdDataUrl(opts) {
-    opts = opts || {};
-    var mode = opts.mode === 'cover' ? 'cover' : 'unfold';
-    var width = mode === 'cover' ? 1080 : 2176;
-    var height = mode === 'cover' ? 2520 : 1812;
+  function exportPhotoPng(source, frameId, mode) {
+    var isCover = mode === 'cover';
     var c = document.createElement('canvas');
-    c.width = width;
-    c.height = height;
-    renderStudioPreview(c, {
-      image: opts.image,
-      mode: mode,
-      frameId: opts.frameId || 'hinge_neon',
-      zoom: opts.zoom || 1,
-      offsetX: opts.offsetX || 0
-    });
+    c.width = isCover ? 1080 : 2176;
+    c.height = isCover ? 2520 : 1812;
+    renderPhotoComposition(c, source, frameId, mode);
     return {
       dataUrl: c.toDataURL('image/png'),
-      width: width,
-      height: height,
-      fileName: 'FoldFlow_MyPhoto_' + mode + '_' + (opts.frameId || 'hinge_neon') + '_' + width + 'x' + height + '.png'
+      width: c.width,
+      height: c.height,
+      fileName: 'foldflow-v3-myphoto-' + frameId + '-' + (isCover ? 'cover-1080x2520' : 'unfold-2176x1812') + '.png'
     };
   }
 
   var api = {
-    OVERLAY_FRAMES: OVERLAY_FRAMES,
-    SAMPLE_DEMOS: SAMPLE_DEMOS,
-    createProceduralSampleCanvas: createProceduralSampleCanvas,
-    renderStudioPreview: renderStudioPreview,
-    exportStudioHdDataUrl: exportStudioHdDataUrl
+    FRAMES: FRAMES,
+    createStudioSampleCanvas: createStudioSampleCanvas,
+    renderPhotoComposition: renderPhotoComposition,
+    exportPhotoPng: exportPhotoPng
   };
 
   if (root && typeof root === 'object') root.FoldFlowPhotoStudio = api;
