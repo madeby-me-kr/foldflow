@@ -245,12 +245,24 @@
     <footer class="studio-footer">
       <div>FoldFlow v3.0은 Galaxy Z Fold · Android · Good Lock Home Up / Theme Park와 호환되는 비공식 독립 유틸리티이며, 삼성전자 및 제3자 브랜드와 공식 제휴 관계가 아닙니다.</div>
       <div class="footer-links">
-        <span>© 불편해서만듦 (MadeByMeKr)</span>
+        <a id="ffHubFooterLink" href="../?src=foldflow_footer" target="_blank" rel="noopener noreferrer">© 불편해서만듦 (MadeByMeKr) ↗</a>
         <a href="./privacy.html">개인정보처리방침</a>
         <a href="./terms.html">이용약관</a>
         <a href="mailto:awdfth170915@gmail.com">awdfth170915@gmail.com</a>
       </div>
     </footer>
+  </div>
+
+  <!-- PRO Coming Soon Notice Modal -->
+  <div id="proNoticeModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="proNoticeTitle">
+    <div class="modal-sheet">
+      <h3 id="proNoticeTitle" class="modal-title">PRO는 준비 중이에요</h3>
+      <p id="proNoticeDesc" class="modal-desc">PRO 에디션은 준비 중이에요. 출시 소식과 새로운 3D 디오라마 업데이트를 가장 먼저 받아 보세요.</p>
+      <div class="modal-actions" style="display:flex;gap:8px;margin-top:14px;">
+        <a id="proNoticeLink" class="btn-primary" href="../?src=foldflow_pro" target="_blank" rel="noopener noreferrer" style="flex:1;text-align:center;text-decoration:none;">소식 받기 ↗</a>
+        <button id="proNoticeCloseBtn" class="btn-secondary" type="button" style="flex:0 0 auto;">닫기</button>
+      </div>
+    </div>
   </div>
 
   <!-- Rewarded Ad Unlock Modal -->

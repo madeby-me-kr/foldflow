@@ -157,6 +157,97 @@
     modal.classList.add('is-open');
   }
 
+  function isPlayNativeFoldFlow() {
+    try {
+      if (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) return true;
+      if (window.Capacitor && window.Capacitor.platform && window.Capacitor.platform !== 'web') return true;
+      var ua = (navigator.userAgent || '').toLowerCase();
+      if (ua.indexOf(' wv)') !== -1 || ua.indexOf('; wv)') !== -1) return true;
+    } catch (e) {}
+    return false;
+  }
+
+  function sendFoldFlowHubEvent(slot) {
+    try {
+      if (typeof fetch !== 'function') return;
+      fetch('https://gtbrikxybxvgmavpfkdq.supabase.co/rest/v1/rpc/log_hub_event', {
+        method: 'POST',
+        mode: 'cors',
+        credentials: 'omit',
+        keepalive: true,
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': 'sb_publishable_YUt9P77bd1Aq2rR2TqSE3g_mLvS_LJW'
+        },
+        body: JSON.stringify({
+          p_page: '/foldflow/',
+          p_event_type: 'app_banner_click',
+          p_target: 'foldflow_' + slot + '_' + (isPlayNativeFoldFlow() ? 'play' : 'web'),
+          p_utm_source: 'foldflow',
+          p_utm_medium: slot,
+          p_referrer_host: window.location.hostname || ''
+        })
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
+  function openProNoticeModal(slot) {
+    var modal = document.getElementById('proNoticeModal');
+    var link = document.getElementById('proNoticeLink');
+    if (link && isPlayNativeFoldFlow()) {
+      link.style.display = 'none';
+    }
+    if (modal) modal.classList.add('is-open');
+    sendFoldFlowHubEvent(slot || 'pro_badge');
+  }
+
+  function closeProNoticeModal() {
+    var modal = document.getElementById('proNoticeModal');
+    if (modal) modal.classList.remove('is-open');
+  }
+
+  (function initProNoticeAndFooter() {
+    var isNative = isPlayNativeFoldFlow();
+    var footerLink = document.getElementById('ffHubFooterLink');
+    if (footerLink) {
+      if (isNative) {
+        footerLink.removeAttribute('href');
+        footerLink.textContent = '© 불편해서만듦 (MadeByMeKr)';
+      } else {
+        footerLink.addEventListener('click', function () {
+          sendFoldFlowHubEvent('footer');
+        });
+      }
+    }
+    var proLink = document.getElementById('proNoticeLink');
+    if (proLink) {
+      if (isNative) {
+        proLink.style.display = 'none';
+      } else {
+        proLink.addEventListener('click', function () {
+          sendFoldFlowHubEvent('pro_news');
+        });
+      }
+    }
+    var closeBtn = document.getElementById('proNoticeCloseBtn');
+    if (closeBtn) closeBtn.addEventListener('click', closeProNoticeModal);
+    var modal = document.getElementById('proNoticeModal');
+    if (modal) {
+      modal.addEventListener('click', function (ev) {
+        if (ev.target === modal) closeProNoticeModal();
+      });
+    }
+    var activeBadge = document.getElementById('activeEditionBadge');
+    if (activeBadge) {
+      activeBadge.style.cursor = 'pointer';
+      activeBadge.addEventListener('click', function () {
+        if (activeBadge.classList.contains('badge-pro')) {
+          openProNoticeModal('active_badge');
+        }
+      });
+    }
+  })();
+
   function closeUnlockModal() {
     pendingUnlock = null;
     var modal = document.getElementById('unlockModal');
@@ -272,7 +363,12 @@
           '<span class="mood-pill-name">' + m.moodShort + '</span>' +
         '</span>' +
         '<span class="badge ' + (unlocked ? 'badge-free' : 'badge-pro') + '">' + (unlocked ? (m.pro ? '해제됨' : '무료') : 'PRO') + '</span>';
-      btn.addEventListener('click', function () {
+      btn.addEventListener('click', function (ev) {
+        if (ev.target && ev.target.classList && ev.target.classList.contains('badge-pro')) {
+          ev.stopPropagation();
+          openProNoticeModal('mood_badge');
+          return;
+        }
         selectEdition(m.id);
       });
       row.appendChild(btn);

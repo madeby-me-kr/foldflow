@@ -1,4 +1,4 @@
-const CACHE_NAME = 'foldflow-v3-diorama-cache-v1';
+const CACHE_NAME = 'foldflow-v3-diorama-cache-v2';
 const CORE_ASSETS = [
   './',
   './index.html',
